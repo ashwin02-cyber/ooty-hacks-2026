@@ -1,0 +1,36 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# AI model weights
+*.pt
+*.pth
+*.onnx
+*.h5
+
+# Databases and runtime data
+*.db
+*.sqlite
+*.sqlite3
+
+# Generated reports
+multimodal_report.json
+
+# Datasets and media
+docs-and-assets/sample_data/
+audio/
+images/
+
+# Frontend
+node_modules/
+dist/
+
+# IDE
+.vscode/
