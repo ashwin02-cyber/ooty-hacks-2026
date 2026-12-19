@@ -1,0 +1,335 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { MapContainer, TileLayer, Marker, Popup, Rectangle, useMap, useMapEvents } from 'react-leaflet'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import {
+  DEMO_RESPONSE_UNITS,
+  GRID_BOUNDS,
+  GRID_SIZE,
+  MAP_CENTER,
+  cellToBounds,
+  cellToLatLng,
+} from '../data/demoWildfireData'
+
+function createUnitIcon(unit) {
+  const isAir = unit.status === 'AIRBORNE'
+  const isStaging = unit.status === 'STAGING'
+  const accent = isAir ? '#d4882a' : isStaging ? '#8e9892' : '#379367'
+
+  const pos = unit.labelPos || 'right'
+  const labelStyle =
+    pos === 'top'
+      ? 'bottom:8px;left:50%;transform:translateX(-50%);'
+      : pos === 'bottom'
+        ? 'top:8px;left:50%;transform:translateX(-50%);'
+        : pos === 'left'
+          ? 'right:8px;top:50%;transform:translateY(-50%);'
+          : 'left:8px;top:50%;transform:translateY(-50%);'
+
+  return L.divIcon({
+    className: 'fireline-unit-marker',
+    html: `<div style="position:relative;width:0;height:0;">
+      <span style="
+        position:absolute;
+        left:0;top:0;
+        width:8px;height:8px;
+        border-radius:50%;
+        background:${accent};
+        border:1.5px solid #ffffff;
+        transform:translate(-50%,-50%);
+      "></span>
+      <span style="
+        position:absolute;
+        ${labelStyle}
+        background:#1b1f1e;
+        border:1px solid ${accent};
+        color:#f3f3ef;
+        font-family:'IBM Plex Mono',monospace;
+        font-size:9.5px;
+        font-weight:500;
+        padding:1px 4px;
+        border-radius:2px;
+        white-space:nowrap;
+      ">${unit.id}</span>
+    </div>`,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+  })
+}
+
+function GridCanvasOverlay({ riskMatrix, simData, layers, selectedCell }) {
+  const map = useMap()
+  const canvasRef = useRef(null)
+
+  useEffect(() => {
+    const pane = map.getPane('overlayPane')
+    if (!pane) return
+
+    const canvas = document.createElement('canvas')
+    canvas.style.position = 'absolute'
+    canvas.style.top = '0'
+    canvas.style.left = '0'
+    canvas.style.pointerEvents = 'none'
+    canvas.style.zIndex = '250'
+    pane.appendChild(canvas)
+    canvasRef.current = canvas
+
+    const draw = () => {
+      const size = map.getSize()
+      const topLeft = map.containerPointToLayerPoint([0, 0])
+      L.DomUtil.setPosition(canvas, topLeft)
+
+      const dpr = window.devicePixelRatio || 1
+      canvas.width = size.x * dpr
+      canvas.height = size.y * dpr
+      canvas.style.width = `${size.x}px`
+      canvas.style.height = `${size.y}px`
+
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, size.x, size.y)
+
+      const nw = map.latLngToContainerPoint([GRID_BOUNDS.north, GRID_BOUNDS.west])
+      const se = map.latLngToContainerPoint([GRID_BOUNDS.south, GRID_BOUNDS.east])
+
+      const totalW = se.x - nw.x
+      const totalH = se.y - nw.y
+      const cellW = totalW / GRID_SIZE
+      const cellH = totalH / GRID_SIZE
+
+      const state = simData?.state
+      const hasState = Boolean(state && typeof state.length === 'number')
+      const hasRisk = Boolean(riskMatrix && typeof riskMatrix.length === 'number')
+
+      for (let r = 0; r < GRID_SIZE; r++) {
+        for (let c = 0; c < GRID_SIZE; c++) {
+          const idx = r * GRID_SIZE + c
+          const x = nw.x + c * cellW
+          const y = nw.y + r * cellH
+
+          if (x + cellW < 0 || y + cellH < 0 || x > size.x || y > size.y) continue
+
+          if (layers.riskZones && hasRisk && idx < riskMatrix.length) {
+            const rk = riskMatrix[idx] ?? 0
+            if (rk === 3) {
+              ctx.fillStyle = 'rgba(217, 75, 67, 0.14)'
+              ctx.fillRect(x, y, cellW, cellH)
+            } else if (rk === 2) {
+              ctx.fillStyle = 'rgba(217, 138, 43, 0.10)'
+              ctx.fillRect(x, y, cellW, cellH)
+            }
+          }
+
+          const cellState = hasState && idx < state.length ? (state[idx] ?? 0) : 0
+
+          if (layers.fireCells) {
+            if (cellState === 1) {
+              // Active fire front
+              ctx.fillStyle = 'rgba(196, 55, 45, 0.78)'
+              ctx.fillRect(x, y, cellW, cellH)
+              if (cellW >= 4) {
+                ctx.strokeStyle = 'rgba(143, 34, 27, 0.9)'
+                ctx.lineWidth = 0.8
+                ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, cellW - 1), Math.max(0, cellH - 1))
+              }
+            } else if (cellState === 2) {
+              // Burned / smoldering
+              ctx.fillStyle = 'rgba(46, 43, 42, 0.62)'
+              ctx.fillRect(x, y, cellW, cellH)
+              if (cellW >= 4) {
+                ctx.strokeStyle = 'rgba(72, 66, 64, 0.55)'
+                ctx.lineWidth = 0.65
+                ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, cellW - 1), Math.max(0, cellH - 1))
+              }
+            } else if (cellState === 3) {
+              // Contained line
+              ctx.fillStyle = 'rgba(39, 115, 79, 0.74)'
+              ctx.fillRect(x, y, cellW, cellH)
+              if (cellW >= 4) {
+                ctx.strokeStyle = 'rgba(29, 89, 61, 0.9)'
+                ctx.lineWidth = 0.85
+                ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, cellW - 1), Math.max(0, cellH - 1))
+              }
+            }
+          }
+
+          if (layers.predictedSpread && cellState === 4) {
+            // Predicted spread: muted amber + diagonal hatch
+            ctx.fillStyle = 'rgba(184, 110, 24, 0.24)'
+            ctx.fillRect(x, y, cellW, cellH)
+            if (cellW >= 5) {
+              ctx.strokeStyle = 'rgba(184, 110, 24, 0.72)'
+              ctx.lineWidth = 0.75
+              ctx.beginPath()
+              ctx.moveTo(x + 1, y + cellH - 1)
+              ctx.lineTo(x + cellW - 1, y + 1)
+              ctx.stroke()
+            }
+            ctx.strokeStyle = 'rgba(184, 110, 24, 0.85)'
+            ctx.lineWidth = 0.75
+            ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, cellW - 1), Math.max(0, cellH - 1))
+          }
+        }
+      }
+
+      if (layers.gridLines && cellW >= 2) {
+        ctx.strokeStyle = 'rgba(28, 34, 31, 0.22)'
+        ctx.lineWidth = 0.65
+        ctx.beginPath()
+        for (let i = 0; i <= GRID_SIZE; i++) {
+          const gx = Math.round(nw.x + i * cellW) + 0.5
+          ctx.moveTo(gx, nw.y)
+          ctx.lineTo(gx, se.y)
+          const gy = Math.round(nw.y + i * cellH) + 0.5
+          ctx.moveTo(nw.x, gy)
+          ctx.lineTo(se.x, gy)
+        }
+        ctx.stroke()
+      }
+
+      ctx.strokeStyle = 'rgba(27, 31, 30, 0.55)'
+      ctx.lineWidth = 1.25
+      ctx.strokeRect(nw.x, nw.y, totalW, totalH)
+
+      if (selectedCell) {
+        const sx = nw.x + selectedCell.col * cellW
+        const sy = nw.y + selectedCell.row * cellH
+        ctx.strokeStyle = '#181b19'
+        ctx.lineWidth = 2.2
+        ctx.strokeRect(sx, sy, cellW, cellH)
+        ctx.strokeStyle = '#ffffff'
+        ctx.lineWidth = 1.1
+        ctx.strokeRect(sx + 1, sy + 1, Math.max(0, cellW - 2), Math.max(0, cellH - 2))
+      }
+    }
+
+    draw()
+    map.on('move zoom viewreset resize', draw)
+    return () => {
+      map.off('move zoom viewreset resize', draw)
+      if (canvas.parentNode) {
+        canvas.parentNode.removeChild(canvas)
+      }
+    }
+  }, [map, riskMatrix, simData, layers, selectedCell])
+
+  return null
+}
+
+function FocusController({ focusTarget }) {
+  const map = useMap()
+  useEffect(() => {
+    if (!focusTarget) return
+    map.flyTo(focusTarget, Math.max(map.getZoom(), 14), { duration: 0.45 })
+  }, [map, focusTarget])
+  return null
+}
+
+function GridInteractionHandler({ onSelectCell, onHoverCoord }) {
+  useMapEvents({
+    click(e) {
+      if (!onSelectCell) return
+      const { lat, lng } = e.latlng
+      if (
+        lat <= GRID_BOUNDS.north &&
+        lat >= GRID_BOUNDS.south &&
+        lng >= GRID_BOUNDS.west &&
+        lng <= GRID_BOUNDS.east
+      ) {
+        const row = Math.min(GRID_SIZE - 1, Math.max(0, Math.floor((GRID_BOUNDS.north - lat) / GRID_BOUNDS.latStep)))
+        const col = Math.min(GRID_SIZE - 1, Math.max(0, Math.floor((lng - GRID_BOUNDS.west) / GRID_BOUNDS.lngStep)))
+        onSelectCell({ row, col, lat, lng })
+      }
+    },
+    mousemove(e) {
+      if (onHoverCoord) onHoverCoord(e.latlng)
+    },
+  })
+  return null
+}
+
+export default function WildfireMapCanvas({
+  riskMatrix,
+  simData,
+  layers,
+  selectedCell,
+  onSelectCell,
+  onHoverCoord,
+  focusTarget,
+  zoom = 13,
+}) {
+  const unitIcons = useMemo(() => {
+    const map = {}
+    for (const unit of DEMO_RESPONSE_UNITS) {
+      map[unit.id] = createUnitIcon(unit)
+    }
+    return map
+  }, [])
+
+  const selectedBounds = selectedCell ? cellToBounds(selectedCell.row, selectedCell.col) : null
+
+  return (
+    <MapContainer
+      center={MAP_CENTER}
+      zoom={zoom}
+      minZoom={11}
+      maxZoom={17}
+      scrollWheelZoom={true}
+      zoomControl={true}
+    >
+      <TileLayer
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+      />
+
+      <GridCanvasOverlay
+        riskMatrix={riskMatrix}
+        simData={simData}
+        layers={layers}
+        selectedCell={selectedCell}
+      />
+
+      <FocusController focusTarget={focusTarget} />
+
+      <GridInteractionHandler
+        onSelectCell={onSelectCell}
+        onHoverCoord={onHoverCoord}
+      />
+
+      {selectedBounds && (
+        <Rectangle
+          bounds={selectedBounds}
+          pathOptions={{ color: '#ffffff', weight: 1.5, fillOpacity: 0 }}
+        />
+      )}
+
+      {layers.responseUnits &&
+        DEMO_RESPONSE_UNITS.map((unit) => (
+          <Marker
+            key={unit.id}
+            position={cellToLatLng(unit.row, unit.col)}
+            icon={unitIcons[unit.id]}
+          >
+            <Popup>
+              <div style={{ minWidth: 200, fontSize: 13, lineHeight: 1.45 }}>
+                <div style={{ fontWeight: 600, marginBottom: 4, color: '#141715' }}>
+                  {unit.callsign} <span style={{ color: '#58605c' }}>({unit.id})</span>
+                </div>
+                <div style={{ color: '#3b433f', fontSize: 12, marginBottom: 5 }}>
+                  {unit.type} · {unit.sector}
+                </div>
+                <div style={{ fontSize: 12, marginBottom: 4, color: '#141715' }}>
+                  Status: {unit.status} ({unit.crew} personnel)
+                </div>
+                <div style={{ fontSize: 12, color: '#3b433f' }}>{unit.task}</div>
+                <div style={{ fontSize: 12, color: '#58605c', marginTop: 5 }}>
+                  Cell R{unit.row}:C{unit.col} (Demo)
+                </div>
+              </div>
+            </Popup>
+          </Marker>
+        ))}
+    </MapContainer>
+  )
+}
