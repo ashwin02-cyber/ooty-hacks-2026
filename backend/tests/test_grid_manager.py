@@ -47,6 +47,13 @@ class TestGridManager(unittest.TestCase):
 
         self.assertEqual(cell.state, "test")
 
+    def test_initialize_grid(self):
+        self.manager.initialize_grid("unburned")
+
+        cell = self.manager.get_cell(10, 10)
+
+        self.assertEqual(cell.state, "unburned")
+
 
 if __name__ == "__main__":
     unittest.main()

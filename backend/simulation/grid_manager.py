@@ -1,6 +1,5 @@
 
 from dataclasses import dataclass
-from typing import Optional
 
 
 GRID_SIZE = 64
@@ -44,6 +43,9 @@ class GridManager:
 
     def get_neighbors(self, row: int, col: int):
 
+        if not self.is_valid_coordinate(row, col):
+            raise ValueError("Invalid grid coordinates")
+
         directions = [
             (-1, 0),
             (1, 0),
@@ -72,6 +74,18 @@ class GridManager:
 
         cell = self.get_cell(row, col)
         cell.state = state
+
+        return cell
+
+    def initialize_grid(self, default_state: str = "unburned"):
+        """
+        Initialise all cells with an explicitly selected state.
+        Use only when the selected default is appropriate.
+        """
+
+        for row in range(self.rows):
+            for col in range(self.cols):
+                self.grid[row][col].state = default_state
 
     def get_grid_summary(self):
 
