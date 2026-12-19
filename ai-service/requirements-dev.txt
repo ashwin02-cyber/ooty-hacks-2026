@@ -1,0 +1,8 @@
+# Minimal development/test dependencies for the FIRELINE AI Service.
+# Covers AI-service unit, simulation, exposure, impact, and API tests
+# (excludes full-environment ML packages checked by tests/test_environment.py).
+-r requirements.txt
+
+pytest==9.2.0
+pytest-cov==7.1.0
+httpx==0.29.0
