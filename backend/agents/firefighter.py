@@ -1,6 +1,8 @@
+"""Multi-unit firefighting agent state and movement manager."""
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import Optional
 
 
 class UnitStatus(str, Enum):
@@ -20,6 +22,28 @@ class Firefighter:
     movement_range: int
     cooldown_remaining: int = 0
     status: UnitStatus = UnitStatus.AVAILABLE
+    callsign: str = ""
+    station_id: Optional[str] = None
+    assignment: Optional[dict] = None
+    total_travel_distance: int = 0
+    total_resource_consumed: float = 0.0
+
+    def to_dict(self) -> dict:
+        return {
+            "unit_id": self.unit_id,
+            "callsign": self.callsign or self.unit_id,
+            "station_id": self.station_id,
+            "row": self.row,
+            "col": self.col,
+            "status": self.status.value,
+            "capacity": round(float(self.capacity), 2),
+            "remaining_resource": round(float(self.remaining_resource), 2),
+            "movement_range": self.movement_range,
+            "cooldown_remaining": self.cooldown_remaining,
+            "assignment": self.assignment,
+            "total_travel_distance": self.total_travel_distance,
+            "total_resource_consumed": round(float(self.total_resource_consumed), 2),
+        }
 
 
 class FirefighterAgent:
@@ -36,7 +60,9 @@ class FirefighterAgent:
         col: int,
         capacity: float,
         movement_range: int,
-        initial_resource: float = None
+        initial_resource: float = None,
+        callsign: str = "",
+        station_id: Optional[str] = None,
     ):
 
         if unit_id in self.units:
@@ -60,7 +86,9 @@ class FirefighterAgent:
             col=col,
             capacity=capacity,
             remaining_resource=initial_resource,
-            movement_range=movement_range
+            movement_range=movement_range,
+            callsign=callsign or unit_id,
+            station_id=station_id,
         )
 
         self.units[unit_id] = unit
@@ -96,8 +124,62 @@ class FirefighterAgent:
 
         unit.row = target_row
         unit.col = target_col
+        unit.total_travel_distance += distance
 
         return unit
+
+    def step_toward(
+        self,
+        unit_id: str,
+        target_row: int,
+        target_col: int,
+        allow_deployed: bool = True,
+    ) -> dict:
+        """
+        Move a unit incrementally toward (target_row, target_col) without
+        exceeding movement_range in a single simulation step (Manhattan movement,
+        no teleportation). Respects grid bounds and non-fuel passability notes.
+        """
+        unit = self.get_unit(unit_id)
+
+        if unit.status == UnitStatus.COOLDOWN or unit.status == UnitStatus.REFILLING:
+            raise ValueError("Unit cannot move while in cooldown or refilling")
+        if unit.status == UnitStatus.DEPLOYED and not allow_deployed:
+            raise ValueError("Unit is not available")
+
+        if not self.grid_manager.is_valid_coordinate(target_row, target_col):
+            raise ValueError("Invalid destination")
+
+        budget = unit.movement_range
+        dr = target_row - unit.row
+        dc = target_col - unit.col
+
+        step_r = 0
+        if dr != 0 and budget > 0:
+            move_r = min(abs(dr), budget)
+            step_r = move_r if dr > 0 else -move_r
+            budget -= move_r
+
+        step_c = 0
+        if dc != 0 and budget > 0:
+            move_c = min(abs(dc), budget)
+            step_c = move_c if dc > 0 else -move_c
+            budget -= move_c
+
+        moved_distance = abs(step_r) + abs(step_c)
+        unit.row += step_r
+        unit.col += step_c
+        unit.total_travel_distance += moved_distance
+
+        remaining_distance = abs(target_row - unit.row) + abs(target_col - unit.col)
+        return {
+            "unit_id": unit.unit_id,
+            "row": unit.row,
+            "col": unit.col,
+            "moved_distance": moved_distance,
+            "remaining_distance": remaining_distance,
+            "arrived": remaining_distance == 0,
+        }
 
     def deploy_unit(self, unit_id: str):
 
@@ -127,6 +209,7 @@ class FirefighterAgent:
             raise ValueError("Insufficient resources")
 
         unit.remaining_resource -= amount
+        unit.total_resource_consumed += amount
 
         return unit.remaining_resource
 
