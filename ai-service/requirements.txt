@@ -1,0 +1,28 @@
+# Minimal direct runtime dependencies for the FIRELINE AI Service (ai-service/).
+#
+# PyTorch installation note:
+# - CPU-only: `pip install -r ai-service/requirements.txt` installs standard PyPI
+#   `torch` (CPU build on Windows/Linux/macOS; does NOT provide CUDA support).
+# - CUDA 12.6 GPU: install PyTorch CUDA wheels FIRST, then install this file:
+#     pip install torch==2.10.0 torchvision==0.25.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cu126
+#     pip install -r ai-service/requirements.txt
+#   Using `torch>=2.10.0,<2.11` ensures an existing `2.10.0+cu126` wheel is
+#   recognized as satisfied and is NOT overwritten by a CPU wheel.
+
+# Web API & Validation
+fastapi==0.168.3
+uvicorn==0.58.0
+pydantic==2.14.4
+python-multipart==0.0.36
+python-dotenv==1.2.4
+
+# Simulation, Numerics & Media Validation
+numpy==2.5.5
+pillow==13.0.0
+soundfile==0.14.0
+librosa==1.0.1
+
+# ML / Inference Backends
+torch>=2.10.0,<2.11
+transformers==5.27.1
+ultralytics==8.4.246
