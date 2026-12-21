@@ -10,6 +10,9 @@ evacuation or dispatch decisions.
 
 from __future__ import annotations
 
+import math
+from typing import Any
+
 import numpy as np
 
 from schemas.fire_assessment import (
@@ -61,6 +64,8 @@ class RegionalImpactEngine:
 
         region_assessments: list[RegionImpactAssessment] = []
         any_missing_assets = False
+        any_unverified_demo_assets = False
+        any_incomplete_asset_values = False
 
         if not request.regions:
             missing_data.append("regions")
@@ -77,14 +82,33 @@ class RegionalImpactEngine:
                 )
                 if not assessment.asset_assessment_complete:
                     any_missing_assets = True
+                    if (
+                        "DEMO_ASSET_METADATA_UNVERIFIED" in assessment.reason_codes
+                        or "UNVERIFIED_ASSET_DATA" in assessment.reason_codes
+                    ):
+                        any_unverified_demo_assets = True
+                    if "ASSET_DATA_INCOMPLETE_VALUES" in assessment.reason_codes:
+                        any_incomplete_asset_values = True
                 region_assessments.append(assessment)
 
         if any_missing_assets:
             missing_data.append("regional_asset_data")
-            limitations.append(
-                "One or more regions lack asset metadata (population, buildings, or infrastructure); "
-                "asset-level impact assessment is incomplete and no asset figures were fabricated."
-            )
+            if any_unverified_demo_assets:
+                missing_data.append("verified_regional_asset_data")
+                limitations.append(
+                    "One or more regions contain demonstration/unverified asset metadata only; "
+                    "demo metadata does not qualify as verified real-world asset data."
+                )
+            elif any_incomplete_asset_values:
+                limitations.append(
+                    "One or more regions contain null, empty, or non-finite asset values; "
+                    "asset-level impact assessment is incomplete and no asset figures were fabricated."
+                )
+            else:
+                limitations.append(
+                    "One or more regions lack asset metadata (population, buildings, or infrastructure); "
+                    "asset-level impact assessment is incomplete and no asset figures were fabricated."
+                )
 
         completeness = "COMPLETE" if not missing_data else "INCOMPLETE"
 
@@ -101,6 +125,29 @@ class RegionalImpactEngine:
             missing_data=missing_data,
             limitations=limitations,
         )
+
+    @staticmethod
+    def _has_meaningful_asset_value(value: Any) -> bool:
+        """Return False for null, empty strings, empty collections, or non-finite floats."""
+        if value is None:
+            return False
+        if isinstance(value, bool):
+            return True
+        if isinstance(value, (int, float)):
+            return math.isfinite(float(value))
+        if isinstance(value, str):
+            return bool(value.strip())
+        if isinstance(value, (list, tuple, set)):
+            return len(value) > 0 and all(
+                RegionalImpactEngine._has_meaningful_asset_value(item)
+                for item in value
+            )
+        if isinstance(value, dict):
+            return len(value) > 0 and all(
+                RegionalImpactEngine._has_meaningful_asset_value(item)
+                for item in value.values()
+            )
+        return True
 
     @staticmethod
     def _assess_region(
@@ -174,13 +221,61 @@ class RegionalImpactEngine:
             reasons.append("NO_FIRE_OR_THREAT_OVERLAP")
             evidence.append("0 cells overlap active fire, burned cells, or predicted threat zone.")
 
-        asset_complete = bool(region.asset_data)
-        if not asset_complete:
+        descriptive_only_keys = {
+            "name",
+            "notes",
+            "description",
+            "is_demo_metadata",
+            "source",
+            "data_source",
+            "verified",
+        }
+        asset_data = region.asset_data
+        asset_value_keys = (
+            [k for k in asset_data.keys() if k not in descriptive_only_keys]
+            if asset_data
+            else []
+        )
+        if not asset_data or not isinstance(asset_data, dict):
+            asset_complete = False
             reasons.append("ASSET_DATA_UNAVAILABLE")
             evidence.append(
                 "Regional asset data (population/buildings/infrastructure) unavailable; "
                 "asset impact assessment is incomplete."
             )
+        elif asset_data.get("is_demo_metadata") is True:
+            asset_complete = False
+            reasons.append("DEMO_ASSET_METADATA_UNVERIFIED")
+            evidence.append(
+                "Region carries demonstration metadata only (is_demo_metadata=true); "
+                "unverified demo metadata does not qualify as verified real-world asset data."
+            )
+        elif not asset_value_keys:
+            asset_complete = False
+            reasons.append("ASSET_DATA_UNAVAILABLE")
+            evidence.append(
+                "Regional asset metadata contains only descriptive fields with no "
+                "verified asset attributes; asset impact assessment is incomplete."
+            )
+        elif not all(
+            RegionalImpactEngine._has_meaningful_asset_value(asset_data[k])
+            for k in asset_value_keys
+        ):
+            asset_complete = False
+            reasons.append("ASSET_DATA_INCOMPLETE_VALUES")
+            evidence.append(
+                "One or more regional asset fields are null, empty, or non-finite; "
+                "asset impact assessment is incomplete."
+            )
+        elif asset_data.get("verified") is not True:
+            asset_complete = False
+            reasons.append("UNVERIFIED_ASSET_DATA")
+            evidence.append(
+                "Regional asset data is not explicitly verified (verified must be boolean True); "
+                "asset impact assessment is incomplete."
+            )
+        else:
+            asset_complete = True
 
         return RegionImpactAssessment(
             region_id=region.region_id,

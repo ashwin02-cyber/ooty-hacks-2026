@@ -59,7 +59,7 @@ def test_region_overlapping_burned_cells():
                 region_id="SYN-REG-RES",
                 region_type=RegionType.RESIDENTIAL,
                 cells=[(10, 10), (10, 11), (10, 12), (10, 13)],
-                asset_data={"synthetic_parcel_count": 4},
+                asset_data={"synthetic_parcel_count": 4, "verified": True},
             )
         ],
         environment=RegionalEnvironmentInfo(
@@ -245,3 +245,236 @@ def test_impact_api_success_and_validation_responses():
     assert bad_resp.status_code == 422
     assert bad_resp.json()["ok"] is False
     assert bad_resp.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_demo_asset_metadata_remains_incomplete_and_unverified():
+    engine = RegionalImpactEngine()
+    grid = _synthetic_grid(burning=[(25, 25)])
+    req = RegionalImpactRequest(
+        incident_id="SYN-DEMO-META",
+        simulation_step=1,
+        fire_grid=grid,
+        predicted_threatened_cells=[(25, 26)],
+        regions=[
+            RegionDefinition(
+                region_id="ZONE-E-SETTLEMENT",
+                region_type=RegionType.RESIDENTIAL,
+                cells=[(25, 25), (25, 26)],
+                asset_data={
+                    "name": "East Slope Settlement Buffer (Demo)",
+                    "is_demo_metadata": True,
+                    "notes": "Synthetic demonstration zone label only.",
+                },
+            )
+        ],
+        environment=RegionalEnvironmentInfo(
+            wind=WindInfo(wind_speed_mps=5.0, wind_direction_deg=260.0)
+        ),
+    )
+
+    res = engine.assess(req)
+    reg = res.region_assessments[0]
+
+    assert reg.asset_assessment_complete is False
+    assert "DEMO_ASSET_METADATA_UNVERIFIED" in reg.reason_codes
+    assert any("demo" in ev.lower() for ev in reg.supporting_evidence)
+    assert "regional_asset_data" in res.missing_data
+    assert "verified_regional_asset_data" in res.missing_data
+    assert any("demonstration" in lim.lower() for lim in res.limitations)
+    assert res.assessment_completeness == "INCOMPLETE"
+
+
+def test_descriptive_only_or_unverified_asset_data_is_incomplete():
+    engine = RegionalImpactEngine()
+    grid = _synthetic_grid(burning=[(10, 10)])
+    req = RegionalImpactRequest(
+        incident_id="SYN-DESC-ONLY",
+        simulation_step=1,
+        fire_grid=grid,
+        predicted_threatened_cells=[],
+        regions=[
+            RegionDefinition(
+                region_id="REG-DESC",
+                region_type=RegionType.OTHER,
+                cells=[(10, 10)],
+                asset_data={"name": "Unnamed sector", "notes": "No counts provided"},
+            ),
+            RegionDefinition(
+                region_id="REG-UNVERIFIED",
+                region_type=RegionType.INFRASTRUCTURE,
+                cells=[(11, 11)],
+                asset_data={"substation_count": 1, "verified": False},
+            ),
+        ],
+        environment=RegionalEnvironmentInfo(
+            wind=WindInfo(wind_speed_mps=3.0, wind_direction_deg=180.0)
+        ),
+    )
+
+    res = engine.assess(req)
+    assert res.region_assessments[0].asset_assessment_complete is False
+    assert "ASSET_DATA_UNAVAILABLE" in res.region_assessments[0].reason_codes
+    assert res.region_assessments[1].asset_assessment_complete is False
+    assert "UNVERIFIED_ASSET_DATA" in res.region_assessments[1].reason_codes
+    assert res.assessment_completeness == "INCOMPLETE"
+    assert "regional_asset_data" in res.missing_data
+
+
+@pytest.mark.parametrize(
+    "bad_asset_data",
+    [
+        {"population": None},
+        {"buildings": ""},
+        {"buildings": "   "},
+        {"roads": []},
+        {"assets": {}},
+        {"population": 500, "buildings": None},
+        {"population": 500, "roads": []},
+        {"population": float("nan")},
+        {"nested": {"count": None}},
+    ],
+)
+def test_null_empty_or_non_finite_asset_values_are_incomplete(bad_asset_data):
+    engine = RegionalImpactEngine()
+    grid = _synthetic_grid(burning=[(10, 10)])
+    req = RegionalImpactRequest(
+        incident_id="SYN-NULL-ASSET",
+        simulation_step=1,
+        fire_grid=grid,
+        predicted_threatened_cells=[],
+        regions=[
+            RegionDefinition(
+                region_id="REG-BAD-ASSET",
+                region_type=RegionType.RESIDENTIAL,
+                cells=[(10, 10)],
+                asset_data=bad_asset_data,
+            )
+        ],
+        environment=RegionalEnvironmentInfo(
+            wind=WindInfo(wind_speed_mps=4.0, wind_direction_deg=180.0)
+        ),
+    )
+
+    res = engine.assess(req)
+    reg = res.region_assessments[0]
+    assert reg.asset_assessment_complete is False
+    assert "ASSET_DATA_INCOMPLETE_VALUES" in reg.reason_codes
+    assert res.assessment_completeness == "INCOMPLETE"
+    assert "regional_asset_data" in res.missing_data
+    assert any("null, empty, or non-finite" in lim.lower() for lim in res.limitations)
+
+
+def test_verified_non_empty_asset_data_retains_completeness():
+    engine = RegionalImpactEngine()
+    grid = _synthetic_grid(burning=[(10, 10)])
+    req = RegionalImpactRequest(
+        incident_id="SYN-VERIFIED-ASSET",
+        simulation_step=1,
+        fire_grid=grid,
+        predicted_threatened_cells=[],
+        regions=[
+            RegionDefinition(
+                region_id="REG-VER",
+                region_type=RegionType.RESIDENTIAL,
+                cells=[(10, 10)],
+                asset_data={"population": 120, "buildings": 18, "verified": True},
+            )
+        ],
+        environment=RegionalEnvironmentInfo(
+            wind=WindInfo(wind_speed_mps=4.0, wind_direction_deg=180.0)
+        ),
+    )
+
+    res = engine.assess(req)
+    assert res.region_assessments[0].asset_assessment_complete is True
+    assert res.assessment_completeness == "COMPLETE"
+    assert res.missing_data == []
+
+
+@pytest.mark.parametrize(
+    "case_name,asset_data",
+    [
+        ("missing_verified", {"population": 120, "buildings": 18}),
+        ("verified_none", {"population": 120, "buildings": 18, "verified": None}),
+        ("verified_false", {"population": 120, "buildings": 18, "verified": False}),
+        ("verified_str_true", {"population": 120, "buildings": 18, "verified": "true"}),
+        ("verified_int_1", {"population": 120, "buildings": 18, "verified": 1}),
+        ("verified_int_0", {"population": 120, "buildings": 18, "verified": 0}),
+    ],
+)
+def test_strict_boolean_verified_required_for_completeness(case_name, asset_data):
+    engine = RegionalImpactEngine()
+    grid = _synthetic_grid(burning=[(10, 10)])
+    req = RegionalImpactRequest(
+        incident_id=f"SYN-STRICT-{case_name}",
+        simulation_step=1,
+        fire_grid=grid,
+        predicted_threatened_cells=[],
+        regions=[
+            RegionDefinition(
+                region_id="REG-STRICT",
+                region_type=RegionType.RESIDENTIAL,
+                cells=[(10, 10)],
+                asset_data=asset_data,
+            )
+        ],
+        environment=RegionalEnvironmentInfo(
+            wind=WindInfo(wind_speed_mps=4.0, wind_direction_deg=180.0)
+        ),
+    )
+
+    res = engine.assess(req)
+    reg = res.region_assessments[0]
+    assert reg.asset_assessment_complete is False
+    assert "UNVERIFIED_ASSET_DATA" in reg.reason_codes
+    assert res.assessment_completeness == "INCOMPLETE"
+    assert "regional_asset_data" in res.missing_data
+    assert "verified_regional_asset_data" in res.missing_data
+    assert any("unverified" in lim.lower() for lim in res.limitations)
+
+
+@pytest.mark.parametrize(
+    "asset_data,expected_reason",
+    [
+        ({"verified": True}, "ASSET_DATA_UNAVAILABLE"),
+        ({"name": "Sector A", "verified": True}, "ASSET_DATA_UNAVAILABLE"),
+        ({"population": None, "verified": True}, "ASSET_DATA_INCOMPLETE_VALUES"),
+        ({"buildings": "", "verified": True}, "ASSET_DATA_INCOMPLETE_VALUES"),
+        ({"roads": [], "verified": True}, "ASSET_DATA_INCOMPLETE_VALUES"),
+        ({"population": 100, "buildings": None, "verified": True}, "ASSET_DATA_INCOMPLETE_VALUES"),
+        (
+            {"name": "Demo Zone", "is_demo_metadata": True, "population": 100, "verified": True},
+            "DEMO_ASSET_METADATA_UNVERIFIED",
+        ),
+    ],
+)
+def test_verified_true_still_rejects_missing_empty_or_demo_assets(asset_data, expected_reason):
+    engine = RegionalImpactEngine()
+    grid = _synthetic_grid(burning=[(10, 10)])
+    req = RegionalImpactRequest(
+        incident_id="SYN-VER-EDGE",
+        simulation_step=1,
+        fire_grid=grid,
+        predicted_threatened_cells=[],
+        regions=[
+            RegionDefinition(
+                region_id="REG-EDGE",
+                region_type=RegionType.RESIDENTIAL,
+                cells=[(10, 10)],
+                asset_data=asset_data,
+            )
+        ],
+        environment=RegionalEnvironmentInfo(
+            wind=WindInfo(wind_speed_mps=4.0, wind_direction_deg=180.0)
+        ),
+    )
+
+    res = engine.assess(req)
+    reg = res.region_assessments[0]
+    assert reg.asset_assessment_complete is False
+    assert expected_reason in reg.reason_codes
+    assert res.assessment_completeness == "INCOMPLETE"
+    assert "regional_asset_data" in res.missing_data
+    if expected_reason == "DEMO_ASSET_METADATA_UNVERIFIED":
+        assert "verified_regional_asset_data" in res.missing_data
+        assert any("demonstration" in lim.lower() for lim in res.limitations)

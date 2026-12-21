@@ -11,6 +11,8 @@ Single source of truth coordinating:
 """
 
 from __future__ import annotations
+import math
+
 
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -23,6 +25,7 @@ from backend.config.settings import (
     DEFAULT_RANDOM_SEED,
     GRID_SIZE,
     MAX_SIMULATION_STEPS,
+    IMPACT_PREDICTED_PROB_THRESHOLD,
     SIMULATION_INTERVAL_MINUTES,
 )
 from backend.data.preprocessing import build_demo_environment
@@ -34,6 +37,7 @@ from backend.services.regional_impact import RegionalImpactEngine
 from backend.simulation.environment import EnvironmentManager
 from backend.simulation.fire_engine import FireEngine, FireState
 from backend.simulation.grid_manager import GridManager
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 
 def _utc_now() -> str:
@@ -125,6 +129,12 @@ class SimulationSession:
         self.is_completed = False
         self.status = "created"
         self.latest_ai_result: Optional[dict[str, Any]] = None
+        self.latest_ai_exposure: dict[str, dict[str, Any]] = {}
+        self.latest_ai_impact: Optional[dict[str, Any]] = None
+        self.ai_assessment_status: dict[str, Any] = {
+            "exposure": "not_run",
+            "impact": "not_run",
+        }
 
         self._init_components()
 
@@ -188,6 +198,12 @@ class SimulationSession:
         self.is_completed = False
         self.status = "created"
         self.latest_ai_result = None
+        self.latest_ai_exposure = {}
+        self.latest_ai_impact = None
+        self.ai_assessment_status = {
+            "exposure": "not_run",
+            "impact": "not_run",
+        }
         self._init_components()
 
     def build_ai_cells_payload(self) -> list[dict[str, Any]]:
@@ -208,6 +224,208 @@ class SimulationSession:
                     "wind_direction_degrees": ec.wind_direction_degrees,
                 })
         return cells
+
+
+    def build_ai_fire_grid(self) -> list[list[int]]:
+        """
+        Convert backend FireState values into the AI service's
+        required representation:
+        0 = unburned, 1 = burning, 2 = burned.
+
+        NON_FUEL is represented as 0 because the AI contract
+        does not currently support a separate non-fuel value.
+        """
+        state_mapping = {
+            FireState.UNBURNED.value: 0,
+            FireState.BURNING.value: 1,
+            FireState.BURNED.value: 2,
+            FireState.NON_FUEL.value: 0,
+        }
+
+        fire_grid = []
+
+        for row in range(GRID_SIZE):
+            grid_row = []
+
+            for col in range(GRID_SIZE):
+                state = self.grid_manager.get_cell(row, col).state
+
+                if state not in state_mapping:
+                    raise ValueError(
+                        f"Unsupported fire state at ({row}, {col}): {state}"
+                    )
+
+                grid_row.append(state_mapping[state])
+
+            fire_grid.append(grid_row)
+
+        return fire_grid
+
+    def build_ai_threatened_cells(
+        self,
+        risk_grid: Optional[list[list[float]]],
+    ) -> Optional[list[tuple[int, int]]]:
+        """
+        None means no valid prediction is available.
+        An empty list means a valid prediction found no threatened cells.
+        """
+        if risk_grid is None:
+            return None
+
+        if (
+            len(risk_grid) != GRID_SIZE
+            or any(len(row) != GRID_SIZE for row in risk_grid)
+        ):
+            return None
+
+        threatened = []
+
+        for row in range(GRID_SIZE):
+            for col in range(GRID_SIZE):
+                probability = risk_grid[row][col]
+
+                if (
+                    isinstance(probability, (int, float))
+                    and not isinstance(probability, bool)
+                    and math.isfinite(float(probability))
+                    and 0.0 <= float(probability) <= 1.0
+                    and float(probability) >= IMPACT_PREDICTED_PROB_THRESHOLD
+                ):
+                    threatened.append((row, col))
+
+        return threatened
+
+    def _to_ai_wind_from_deg(self) -> float:
+        """
+        Convert backend wind bearing (TOWARD, clockwise from North) into the
+        AI service meteorological bearing (FROM, clockwise from North),
+        normalized strictly into [0.0, 360.0).
+        """
+        value = float(self.wind_direction_degrees)
+        if not math.isfinite(value):
+            raise ValueError(
+                f"wind_direction_degrees must be finite, got {value!r}"
+            )
+        converted = (value + 180.0) % 360.0
+        if converted >= 360.0:
+            converted = 0.0
+        return converted
+
+    def _validated_ai_wind_speed(self) -> float:
+        """
+        Validate session wind speed for AI assessment payloads.
+        Requires a finite, non-negative float (does not clamp or sanitize).
+        """
+        value = float(self.wind_speed)
+        if not math.isfinite(value) or value < 0.0:
+            raise ValueError(
+                "wind_speed must be finite and non-negative"
+            )
+        return value
+
+    def build_ai_exposure_request(
+        self,
+        firefighter,
+        risk_grid: Optional[list[list[float]]],
+    ) -> dict[str, Any]:
+        """Build one AI exposure request for one firefighter."""
+        return {
+            "incident_id": self.simulation_id,
+            "simulation_step": self.fire_engine.metrics.current_step,
+            "fire_grid": self.build_ai_fire_grid(),
+            "predicted_threatened_cells": self.build_ai_threatened_cells(
+                risk_grid
+            ),
+            "firefighter_id": firefighter.unit_id,
+            "station_id": firefighter.station_id,
+            "firefighter_row": firefighter.row,
+            "firefighter_col": firefighter.col,
+            "wind": {
+                "wind_speed_mps": self._validated_ai_wind_speed(),
+                "wind_direction_deg": self._to_ai_wind_from_deg(),
+            },
+        }
+
+    def build_ai_impact_request(
+        self,
+        risk_grid: Optional[list[list[float]]],
+    ) -> dict[str, Any]:
+        """Build a regional impact request from backend simulation state."""
+        regions = []
+
+        category_mapping = {
+            "forest": "ENVIRONMENTAL",
+            "habitat": "ENVIRONMENTAL",
+            "residential_demo": "RESIDENTIAL",
+            "infrastructure_demo": "INFRASTRUCTURE",
+            "road_corridor_demo": "INFRASTRUCTURE",
+        }
+
+        for zone in self.env_metadata.get("zones", []):
+            category = zone.get("category", "other")
+
+            cells = [
+                (row, col)
+                for row in range(
+                    int(zone["row_start"]),
+                    int(zone["row_end"]) + 1,
+                )
+                for col in range(
+                    int(zone["col_start"]),
+                    int(zone["col_end"]) + 1,
+                )
+            ]
+
+            regions.append({
+                "region_id": zone["region_id"],
+                "region_type": category_mapping.get(category, "OTHER"),
+                "cells": cells,
+                "asset_data": {
+                    "name": zone.get("name"),
+                    "is_demo_metadata": zone.get("is_demo_metadata", True),
+                    "notes": zone.get("notes"),
+                },
+            })
+
+        environmental_cells = [
+            self.env_manager.get_cell(row, col)
+            for row in range(GRID_SIZE)
+            for col in range(GRID_SIZE)
+        ]
+
+        def valid_mean(attribute: str) -> Optional[float]:
+            values = []
+
+            for cell in environmental_cells:
+                value = getattr(cell, attribute)
+
+                if (
+                    isinstance(value, (int, float))
+                    and not isinstance(value, bool)
+                    and math.isfinite(float(value))
+                    and 0.0 <= float(value) <= 1.0
+                ):
+                    values.append(float(value))
+
+            return sum(values) / len(values) if values else None
+
+        return {
+            "incident_id": self.simulation_id,
+            "simulation_step": self.fire_engine.metrics.current_step,
+            "fire_grid": self.build_ai_fire_grid(),
+            "predicted_threatened_cells": self.build_ai_threatened_cells(
+                risk_grid
+            ),
+            "regions": regions,
+            "environment": {
+                "wind": {
+                    "wind_speed_mps": self._validated_ai_wind_speed(),
+                    "wind_direction_deg": self._to_ai_wind_from_deg(),
+                },
+                "mean_fuel_density": valid_mean("vegetation_density"),
+                "mean_fuel_moisture": valid_mean("moisture"),
+            },
+        }
 
     def to_status_dict(self) -> dict[str, Any]:
         metrics = self.fire_engine.get_metrics()
@@ -374,6 +592,134 @@ class SimulationOrchestrator:
             "col": col,
             "fire_metrics": metrics,
         }
+    def _run_ai_assessments(
+        self,
+        session: SimulationSession,
+        risk_grid: Optional[list[list[float]]],
+    ) -> None:
+        """
+        Execute supplementary AI regional impact and per-firefighter exposure
+        assessments using bounded parallel HTTP calls.
+
+        Strictly read-only / supplementary:
+        - Preserves each complete adapter envelope returned by `self.ai_client`.
+        - Never modifies FireEngine state, firefighter positions, dispatch,
+          alert severity, or RegionalImpactEngine results.
+        - Never allows AI errors or timeouts to interrupt simulation progression.
+        """
+        firefighters = session.firefighter_agent.get_all_units()
+
+        # Build request payloads on the calling thread before parallel I/O
+        # to avoid concurrent reads during state transitions.
+        impact_payload: Optional[dict[str, Any]] = None
+        impact_build_error: Optional[str] = None
+        try:
+            impact_payload = session.build_ai_impact_request(risk_grid)
+        except Exception as exc:
+            impact_build_error = str(exc)
+
+        exposure_payloads: dict[str, dict[str, Any]] = {}
+        exposure_results: dict[str, dict[str, Any]] = {}
+        for firefighter in firefighters:
+            try:
+                exposure_payloads[firefighter.unit_id] = (
+                    session.build_ai_exposure_request(firefighter, risk_grid)
+                )
+            except Exception as exc:
+                exposure_results[firefighter.unit_id] = {
+                    "available": False,
+                    "status": "error",
+                    "error": str(exc),
+                    "assessment": None,
+                }
+
+        impact_result: Optional[dict[str, Any]] = None
+        if impact_build_error is not None:
+            impact_result = {
+                "available": False,
+                "status": "error",
+                "error": impact_build_error,
+                "assessment": None,
+            }
+
+        total_tasks = (1 if impact_payload is not None else 0) + len(exposure_payloads)
+        if total_tasks > 0:
+            max_workers = min(total_tasks, 6)
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                future_map = {}
+
+                if impact_payload is not None:
+                    fut = executor.submit(
+                        self.ai_client.assess_impact,
+                        impact_payload,
+                    )
+                    future_map[fut] = ("impact", None)
+
+                for unit_id, payload in exposure_payloads.items():
+                    fut = executor.submit(
+                        self.ai_client.assess_exposure,
+                        payload,
+                    )
+                    future_map[fut] = ("exposure", unit_id)
+
+                for future in as_completed(future_map):
+                    kind, unit_id = future_map[future]
+                    try:
+                        raw_result = future.result()
+                        if not isinstance(raw_result, dict):
+                            result = {
+                                "available": False,
+                                "status": "error",
+                                "error": (
+                                    f"Unexpected AI {kind} response type: "
+                                    f"{type(raw_result).__name__}"
+                                ),
+                                "assessment": None,
+                            }
+                        else:
+                            result = raw_result
+                    except Exception as exc:
+                        result = {
+                            "available": False,
+                            "status": "error",
+                            "error": str(exc),
+                            "assessment": None,
+                        }
+
+                    if kind == "impact":
+                        impact_result = result
+                    elif unit_id is not None:
+                        exposure_results[unit_id] = result
+
+        # Store complete envelopes and derive accurate aggregate status values.
+        session.latest_ai_impact = impact_result
+        if impact_result is None:
+            session.ai_assessment_status["impact"] = "not_applicable"
+        elif impact_result.get("available") is True:
+            session.ai_assessment_status["impact"] = "available"
+        elif impact_result.get("status") in ("timeout", "unavailable"):
+            session.ai_assessment_status["impact"] = "unavailable"
+        else:
+            session.ai_assessment_status["impact"] = "error"
+
+        session.latest_ai_exposure = exposure_results
+        if not firefighters:
+            session.ai_assessment_status["exposure"] = "not_applicable"
+        else:
+            available_count = sum(
+                1 for res in exposure_results.values() if res.get("available") is True
+            )
+            if available_count == len(firefighters):
+                session.ai_assessment_status["exposure"] = "available"
+            elif available_count > 0:
+                session.ai_assessment_status["exposure"] = "partial"
+            elif any(
+                res.get("status") not in ("timeout", "unavailable")
+                for res in exposure_results.values()
+            ):
+                session.ai_assessment_status["exposure"] = "error"
+            else:
+                session.ai_assessment_status["exposure"] = "unavailable"
 
     def advance_step(
         self,
@@ -449,6 +795,8 @@ class SimulationOrchestrator:
 
         # Build risk grid from live AI if available, else engine estimate
         risk_grid, pred_source, spread_dir = self._active_risk_grid(session)
+        # Supplementary AI assessments; never control simulation decisions.
+        self._run_ai_assessments(session, risk_grid)
 
         # Evaluate firefighter alerts and regional impact
         alerts_eval = session.alert_dispatch.evaluate_firefighter_alerts(
@@ -486,6 +834,11 @@ class SimulationOrchestrator:
             "new_alerts_count": len(alerts_eval["new_alerts"]),
             "overall_severity": impact["overall_severity"],
             "prediction_source": pred_source,
+            "ai_assessments": {
+                "status": session.ai_assessment_status,
+                "exposure": session.latest_ai_exposure,
+                "regional_impact": session.latest_ai_impact,
+            },
         }
 
     def _active_risk_grid(
