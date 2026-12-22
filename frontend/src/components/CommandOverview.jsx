@@ -75,8 +75,8 @@ export default function CommandOverview({
     0
   )
 
-  const handleSelectSector = (zone) => {
-    const id = zone.id || zone.zone_id
+  const handleSelectSector = (zone, fallbackId = null) => {
+    const id = zone.id || zone.region_id || zone.zone_id || zone.name || fallbackId
     setSelectedSectorId(id)
     if (!useSchematic && Array.isArray(zone.centerCell)) {
       setFocusTarget(cellToLatLng(zone.centerCell[0], zone.centerCell[1]))
@@ -274,7 +274,11 @@ export default function CommandOverview({
         <section className="sheet-section">
           <div className="sheet-section-head">
             <h2>Sector assessment</h2>
-            <span>Static T+24 demo ref · Click row to focus</span>
+            <span>
+              {isLiveMode
+                ? 'Live backend regional assessment (non-geographic)'
+                : 'Static T+24 demo ref · Click row to focus'}
+            </span>
           </div>
 
           <table className="ops-table">
@@ -287,8 +291,9 @@ export default function CommandOverview({
               </tr>
             </thead>
             <tbody>
-              {sectors.map((zone) => {
-                const zoneId = zone.id || zone.zone_id
+              {sectors.map((zone, idx) => {
+                const zoneId =
+                  zone.id || zone.region_id || zone.zone_id || zone.name || `sector-${idx}`
                 const zoneName = zone.name || zone.zone_name || zoneId
                 const riskLevel = (zone.risk || zone.severity || 'Moderate').toLowerCase()
                 const riskColor =
@@ -304,7 +309,7 @@ export default function CommandOverview({
                   <tr
                     key={zoneId}
                     className={`clickable ${selectedSectorId === zoneId ? 'selected' : ''}`}
-                    onClick={() => handleSelectSector(zone)}
+                    onClick={() => handleSelectSector(zone, zoneId)}
                   >
                     <td className="cell-title">{zoneName}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>
@@ -335,6 +340,7 @@ export default function CommandOverview({
           <div className="sheet-section-head">
             <h2>Resource deployment</h2>
             <span>
+              {isLiveMode ? '' : 'Demo · '}
               {deployedCount}/{units.length} active · {totalPersonnel} crew
             </span>
           </div>
