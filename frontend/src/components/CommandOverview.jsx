@@ -6,6 +6,7 @@ import {
 } from '../data/demoWildfireData'
 import WildfireMapCanvas from './WildfireMapCanvas'
 import SchematicGridCanvas from './SchematicGridCanvas'
+import { computeCellAreaHectares } from '../api/adapters'
 
 const OVERVIEW_LAYERS = {
   gridLines: false,
@@ -316,7 +317,28 @@ export default function CommandOverview({
                       : riskLevel === 'moderate'
                         ? '#7b6f2b'
                         : '#27734f'
-                const areaHa = zone.areaHa ?? zone.affected_area_hectares ?? zone.burning_cells
+                const cellAreaHa = computeCellAreaHectares(
+                  metrics.cellSizeMeters ?? liveMeta?.cellSizeMeters ?? null
+                )
+                const env = zone.consequences?.environmental
+                const envAreaHa =
+                  typeof env?.active_burning_ha === 'number' &&
+                  Number.isFinite(env.active_burning_ha) &&
+                  typeof env?.burned_ha === 'number' &&
+                  Number.isFinite(env.burned_ha)
+                    ? Math.round((env.active_burning_ha + env.burned_ha) * 100) / 100
+                    : null
+                const areaHa =
+                  typeof zone.areaHa === 'number' && Number.isFinite(zone.areaHa)
+                    ? zone.areaHa
+                    : typeof zone.affected_area_hectares === 'number' &&
+                        Number.isFinite(zone.affected_area_hectares)
+                      ? zone.affected_area_hectares
+                      : envAreaHa !== null
+                        ? envAreaHa
+                        : cellAreaHa !== null && typeof zone.burning_cells === 'number'
+                          ? Math.round(zone.burning_cells * cellAreaHa * 100) / 100
+                          : null
                 return (
                   <tr
                     key={zoneId}
@@ -328,7 +350,11 @@ export default function CommandOverview({
                       {zone.spreadRate ?? (zone.severity ? String(zone.severity).toUpperCase() : '—')}
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      {areaHa != null ? `${areaHa} ha` : '—'}
+                      {areaHa != null
+                        ? `${areaHa} ha`
+                        : typeof zone.burning_cells === 'number'
+                          ? `${zone.burning_cells} cells`
+                          : '—'}
                     </td>
                     <td style={{ textAlign: 'right', color: riskColor, fontWeight: 600, whiteSpace: 'nowrap' }}>
                       {zone.containment != null ? `${zone.containment}%` : '—'}

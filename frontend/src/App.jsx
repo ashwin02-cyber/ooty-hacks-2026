@@ -213,6 +213,7 @@ function App() {
     if (alertsResult.status === 'fulfilled') {
       setLiveAlerts(adaptBackendAlerts(alertsResult.value))
     } else {
+      setLiveAlerts([])
       setAlertsError(alertsResult.reason?.message || 'Failed to load alerts')
     }
     setAlertsLoading(false)
@@ -220,6 +221,7 @@ function App() {
     if (recsResult.status === 'fulfilled') {
       setLiveRecommendations(adaptBackendRecommendations(recsResult.value))
     } else {
+      setLiveRecommendations([])
       setRecsError(recsResult.reason?.message || 'Failed to load recommendations')
     }
     setRecsLoading(false)
@@ -227,16 +229,19 @@ function App() {
     if (unitsResult.status === 'fulfilled') {
       setLiveUnits(adaptBackendUnits(unitsResult.value))
     } else {
+      setLiveUnits([])
       setUnitsError(unitsResult.reason?.message || 'Failed to load units')
     }
     if (stationsResult.status === 'fulfilled') {
       setLiveStations(adaptBackendStations(stationsResult.value))
     } else {
+      setLiveStations([])
       setStationsError(stationsResult.reason?.message || 'Failed to load stations')
     }
     if (dispatchResult.status === 'fulfilled') {
       setLiveDispatchPlans(adaptBackendDispatchPlans(dispatchResult.value))
     } else {
+      setLiveDispatchPlans([])
       setDispatchError(dispatchResult.reason?.message || 'Failed to load dispatch plans')
     }
     setDispatchLoading(false)
@@ -244,6 +249,7 @@ function App() {
     if (metricsResult.status === 'fulfilled') {
       setLiveMetrics(metricsResult.value)
     } else {
+      setLiveMetrics(null)
       setMetricsError(metricsResult.reason?.message || 'Failed to load metrics')
     }
   }, [])

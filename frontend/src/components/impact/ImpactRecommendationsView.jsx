@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { cellToLatLng } from '../../data/demoWildfireData'
+import { normalizeRegionBounds } from '../../api/adapters'
 import {
   DEMO_IMPACT_ASSESSMENT,
   DEMO_RECOMMENDATIONS,
@@ -58,12 +59,40 @@ export default function ImpactRecommendationsView({
     [activeRecommendations, selectedRecId]
   )
 
+  const normalizeRegions = (regions) =>
+    Array.isArray(regions)
+      ? regions
+          .map((reg) => {
+            const bounds = normalizeRegionBounds(reg?.bounds)
+            if (!bounds) return null
+            return {
+              ...reg,
+              region_name: reg.region_name || reg.name || reg.region_id,
+              bounds,
+            }
+          })
+          .filter(Boolean)
+      : []
+
   const impactOverlays = useMemo(() => {
     if (isLiveMode) {
+      if (!liveMeta?.hasGeographicOrigin || !liveBackendImpact) {
+        return {
+          actualRegions: [],
+          threatenedRegions: [],
+          predictedRegions: [],
+        }
+      }
       return {
-        actualRegions: [],
-        threatenedRegions: [],
-        predictedRegions: [],
+        actualRegions: showActual
+          ? normalizeRegions(liveBackendImpact.currently_affected_regions)
+          : [],
+        threatenedRegions: showThreatened
+          ? normalizeRegions(liveBackendImpact.potentially_vulnerable_regions)
+          : [],
+        predictedRegions: showPredicted
+          ? normalizeRegions(liveBackendImpact.predicted_affected_regions)
+          : [],
       }
     }
     return {
@@ -71,12 +100,13 @@ export default function ImpactRecommendationsView({
       threatenedRegions: showThreatened ? DEMO_IMPACT_ASSESSMENT.threatened_regions : [],
       predictedRegions: showPredicted ? DEMO_IMPACT_ASSESSMENT.predicted_exposure_regions : [],
     }
-  }, [isLiveMode, showActual, showThreatened, showPredicted])
+  }, [isLiveMode, liveMeta, liveBackendImpact, showActual, showThreatened, showPredicted])
 
   const handleSelectRegion = (region) => {
-    if (useSchematic || !region?.bounds) return
-    const centerRow = Math.round((region.bounds.min_row + region.bounds.max_row) / 2)
-    const centerCol = Math.round((region.bounds.min_col + region.bounds.max_col) / 2)
+    const bounds = normalizeRegionBounds(region?.bounds)
+    if (useSchematic || !bounds) return
+    const centerRow = Math.round((bounds.min_row + bounds.max_row) / 2)
+    const centerCol = Math.round((bounds.min_col + bounds.max_col) / 2)
     setFocusTarget(cellToLatLng(centerRow, centerCol))
   }
 

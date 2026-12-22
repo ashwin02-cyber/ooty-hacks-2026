@@ -67,6 +67,35 @@ export function isValidGridCoordinate(row, col) {
 }
 
 /**
+ * Validate and normalize region bounds supporting both backend
+ * (`row_start`, `row_end`, `col_start`, `col_end`) and demo
+ * (`min_row`, `max_row`, `min_col`, `max_col`) shapes.
+ * Returns `null` when missing, non-integer, out of range, or inverted.
+ */
+export function normalizeRegionBounds(bounds) {
+  if (!bounds || typeof bounds !== 'object') return null
+  const minRow = bounds.min_row ?? bounds.row_start
+  const maxRow = bounds.max_row ?? bounds.row_end
+  const minCol = bounds.min_col ?? bounds.col_start
+  const maxCol = bounds.max_col ?? bounds.col_end
+
+  if (
+    !isValidGridCoordinate(minRow, minCol) ||
+    !isValidGridCoordinate(maxRow, maxCol) ||
+    minRow > maxRow ||
+    minCol > maxCol
+  ) {
+    return null
+  }
+  return {
+    min_row: minRow,
+    max_row: maxRow,
+    min_col: minCol,
+    max_col: maxCol,
+  }
+}
+
+/**
  * Compute single-cell area in hectares from `cell_size_meters`.
  * Returns `null` when metadata is missing, non-finite, or <= 0.
  */
