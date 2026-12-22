@@ -13,7 +13,7 @@ export const GRID_SIZE = 64
 export const CELL_METERS = 100
 export const SECTOR_KM = (GRID_SIZE * CELL_METERS) / 1000 // 6.4 km x 6.4 km
 
-// Center coordinates: Mudumalai-region forested area, Nilgiris (11.60° N, 76.50° E)
+// Center coordinates: Mudumalai-region forested area (11.60° N, 76.50° E) — illustrative only; reserve boundary unverified
 // Illustrative demonstration geography only — exact reserve-boundary containment unverified; no real wildfire is represented.
 export const MAP_CENTER = [11.6, 76.5]
 

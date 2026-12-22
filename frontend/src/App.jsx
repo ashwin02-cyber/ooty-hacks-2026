@@ -92,13 +92,19 @@ function App() {
   const [recsError, setRecsError] = useState(null)
   const [recUpdatePendingId, setRecUpdatePendingId] = useState(null)
   const [liveUnits, setLiveUnits] = useState([])
+  const [unitsError, setUnitsError] = useState(null)
   const [liveStations, setLiveStations] = useState([])
+  const [stationsError, setStationsError] = useState(null)
   const [liveDispatchPlans, setLiveDispatchPlans] = useState([])
   const [dispatchLoading, setDispatchLoading] = useState(false)
   const [dispatchError, setDispatchError] = useState(null)
   const [dispatchActionPending, setDispatchActionPending] = useState(false)
   const [liveAllocationPlan, setLiveAllocationPlan] = useState(null)
   const [liveMetrics, setLiveMetrics] = useState(null)
+  const [metricsError, setMetricsError] = useState(null)
+  const opsRequestSeqRef = useRef(0)
+  const mutationSeqRef = useRef(0)
+  const activeSimIdRef = useRef(null)
   const [evaluations, setEvaluations] = useState([])
   const [evalLoading, setEvalLoading] = useState(false)
   const [evalError, setEvalError] = useState(null)
@@ -179,12 +185,16 @@ function App() {
   }, [runHealthCheck])
 
   const refreshLiveOperationalData = useCallback(async (simId) => {
+    const reqId = ++opsRequestSeqRef.current
     setAlertsLoading(true)
     setRecsLoading(true)
     setDispatchLoading(true)
     setAlertsError(null)
     setRecsError(null)
     setDispatchError(null)
+    setUnitsError(null)
+    setStationsError(null)
+    setMetricsError(null)
 
     const [alertsResult, recsResult, unitsResult, stationsResult, dispatchResult, metricsResult] =
       await Promise.allSettled([
@@ -195,6 +205,10 @@ function App() {
         getSimulationDispatch(simId),
         getSimulationMetrics(simId),
       ])
+
+    if (opsRequestSeqRef.current !== reqId || activeSimIdRef.current !== simId) {
+      return
+    }
 
     if (alertsResult.status === 'fulfilled') {
       setLiveAlerts(adaptBackendAlerts(alertsResult.value))
@@ -212,9 +226,13 @@ function App() {
 
     if (unitsResult.status === 'fulfilled') {
       setLiveUnits(adaptBackendUnits(unitsResult.value))
+    } else {
+      setUnitsError(unitsResult.reason?.message || 'Failed to load units')
     }
     if (stationsResult.status === 'fulfilled') {
       setLiveStations(adaptBackendStations(stationsResult.value))
+    } else {
+      setStationsError(stationsResult.reason?.message || 'Failed to load stations')
     }
     if (dispatchResult.status === 'fulfilled') {
       setLiveDispatchPlans(adaptBackendDispatchPlans(dispatchResult.value))
@@ -225,6 +243,8 @@ function App() {
 
     if (metricsResult.status === 'fulfilled') {
       setLiveMetrics(metricsResult.value)
+    } else {
+      setMetricsError(metricsResult.reason?.message || 'Failed to load metrics')
     }
   }, [])
 
@@ -259,14 +279,22 @@ function App() {
         created.fire_metrics,
         adapted.state,
         adapted.spreadProb,
-        adapted.containmentMask
+        adapted.containmentMask,
+        adapted.meta?.cellSizeMeters ?? null
       )
+      const effectiveSimId = created?.simulation_id || simId
+      activeSimIdRef.current = effectiveSimId
+      opsRequestSeqRef.current += 1
+      mutationSeqRef.current += 1
       setLiveGrid({ ...adapted, metrics: mergedMetrics })
       setLiveSimStatus(created)
       setLiveAiExposure(adaptAiExposureAssessments(null, created.current_step ?? 0))
       setLiveAiImpact(adaptAiRegionalImpact(null, created.current_step ?? 0))
       setLiveBackendImpact(null)
       setImpactError(null)
+      setUnitsError(null)
+      setStationsError(null)
+      setMetricsError(null)
       setLiveAlerts([])
       setLiveRecommendations([])
       setLiveUnits([])
@@ -277,13 +305,19 @@ function App() {
       setDataMode('live')
 
       try {
-        const impactRes = await getSimulationImpact(simId)
-        setLiveBackendImpact(adaptBackendImpactAssessment(impactRes))
+        const impactRes = await getSimulationImpact(effectiveSimId)
+        if (activeSimIdRef.current === effectiveSimId) {
+          setLiveBackendImpact(adaptBackendImpactAssessment(impactRes))
+        }
       } catch (impactErr) {
-        setImpactError(impactErr?.message || 'Failed to fetch initial regional impact')
+        if (activeSimIdRef.current === effectiveSimId) {
+          setImpactError(impactErr?.message || 'Failed to fetch initial regional impact')
+        }
       }
-      await refreshLiveOperationalData(simId)
-      await refreshEvaluations()
+      if (activeSimIdRef.current === effectiveSimId) {
+        await refreshLiveOperationalData(effectiveSimId)
+        await refreshEvaluations()
+      }
     } catch (err) {
       setLiveError(err?.message || 'Failed to create live backend simulation')
     } finally {
@@ -294,13 +328,28 @@ function App() {
   }, [refreshLiveOperationalData, refreshEvaluations])
 
   const handleSwitchToDemo = useCallback(() => {
+    activeSimIdRef.current = null
+    opsRequestSeqRef.current += 1
+    mutationSeqRef.current += 1
+    impactPendingRef.current = false
     setDataMode('demo')
     setLiveError(null)
     setImpactError(null)
     setAlertsError(null)
     setRecsError(null)
     setDispatchError(null)
+    setUnitsError(null)
+    setStationsError(null)
+    setMetricsError(null)
     setEvalError(null)
+    setAlertsLoading(false)
+    setRecsLoading(false)
+    setDispatchLoading(false)
+    setImpactLoading(false)
+    setEvaluatingAlerts(false)
+    setAckPendingId(null)
+    setRecUpdatePendingId(null)
+    setDispatchActionPending(false)
   }, [])
 
   useEffect(() => {
@@ -330,6 +379,7 @@ function App() {
       if (!wasRunning && !stepRes.is_completed) {
         await pauseSimulation(simId)
       }
+      if (activeSimIdRef.current !== simId) return
       setLiveGrid((prev) => (prev ? applyChangedCells(prev, stepRes) : prev))
       setLiveAiExposure(adaptAiExposureAssessments(stepRes.ai_assessments, stepRes.current_step ?? 0))
       setLiveAiImpact(adaptAiRegionalImpact(stepRes.ai_assessments, stepRes.current_step ?? 0))
@@ -352,6 +402,7 @@ function App() {
       )
       await refreshLiveOperationalData(simId)
     } catch (err) {
+      if (activeSimIdRef.current !== simId) return
       setLiveError(
         err?.status === 404
           ? 'Simulation session not found on backend (404). Create a new live simulation or switch to Demo Mode.'
@@ -427,14 +478,19 @@ function App() {
     setSimActionPending(true)
     setLiveError(null)
     try {
-      const resetStatus = await resetSimulation(liveSimStatus.simulation_id)
-      const gridRes = await getSimulationGrid(liveSimStatus.simulation_id)
+      const simId = liveSimStatus.simulation_id
+      opsRequestSeqRef.current += 1
+      mutationSeqRef.current += 1
+      const resetStatus = await resetSimulation(simId)
+      const gridRes = await getSimulationGrid(simId)
+      if (activeSimIdRef.current !== simId) return
       const adapted = adaptGridSnapshot(gridRes)
       const mergedMetrics = adaptFireMetrics(
         resetStatus.fire_metrics,
         adapted.state,
         adapted.spreadProb,
-        adapted.containmentMask
+        adapted.containmentMask,
+        adapted.meta?.cellSizeMeters ?? null
       )
       setLiveGrid({ ...adapted, metrics: mergedMetrics })
       setLiveSimStatus(resetStatus)
@@ -442,6 +498,9 @@ function App() {
       setLiveAiImpact(adaptAiRegionalImpact(null, resetStatus.current_step ?? 0))
       setLiveBackendImpact(null)
       setImpactError(null)
+      setUnitsError(null)
+      setStationsError(null)
+      setMetricsError(null)
       setLiveAlerts([])
       setLiveRecommendations([])
       setLiveUnits([])
@@ -451,12 +510,18 @@ function App() {
       setLiveMetrics(null)
 
       try {
-        const impactRes = await getSimulationImpact(liveSimStatus.simulation_id)
-        setLiveBackendImpact(adaptBackendImpactAssessment(impactRes))
+        const impactRes = await getSimulationImpact(simId)
+        if (activeSimIdRef.current === simId) {
+          setLiveBackendImpact(adaptBackendImpactAssessment(impactRes))
+        }
       } catch (impactErr) {
-        setImpactError(impactErr?.message || 'Failed to refresh regional impact after reset')
+        if (activeSimIdRef.current === simId) {
+          setImpactError(impactErr?.message || 'Failed to refresh regional impact after reset')
+        }
       }
-      await refreshLiveOperationalData(liveSimStatus.simulation_id)
+      if (activeSimIdRef.current === simId) {
+        await refreshLiveOperationalData(simId)
+      }
     } catch (err) {
       setLiveError(
         err?.status === 404
@@ -471,18 +536,26 @@ function App() {
 
   const handleReassessImpact = useCallback(async () => {
     if (!isLiveMode || !liveSimStatus?.simulation_id || impactPendingRef.current) return
+    const simId = liveSimStatus.simulation_id
+    const opSeq = mutationSeqRef.current
+    const isCurrent = () =>
+      activeSimIdRef.current === simId && mutationSeqRef.current === opSeq
     impactPendingRef.current = true
     setImpactLoading(true)
     setImpactError(null)
     try {
-      const impactRes = await assessSimulationImpact(liveSimStatus.simulation_id)
+      const impactRes = await assessSimulationImpact(simId)
+      if (!isCurrent()) return
       setLiveBackendImpact(adaptBackendImpactAssessment(impactRes))
-      await refreshLiveOperationalData(liveSimStatus.simulation_id)
+      await refreshLiveOperationalData(simId)
     } catch (err) {
+      if (!isCurrent()) return
       setImpactError(err?.message || 'Failed to run regional impact assessment')
     } finally {
-      setImpactLoading(false)
-      impactPendingRef.current = false
+      if (isCurrent()) {
+        setImpactLoading(false)
+        impactPendingRef.current = false
+      }
     }
   }, [isLiveMode, liveSimStatus, refreshLiveOperationalData])
 
@@ -505,24 +578,32 @@ function App() {
         setDispatchError(resolved.error)
         return
       }
+      const simId = liveSimStatus.simulation_id
+      const opSeq = mutationSeqRef.current
+      const isCurrent = () =>
+        activeSimIdRef.current === simId && mutationSeqRef.current === opSeq
       setDispatchActionPending(true)
       setDispatchError(null)
       try {
-        const res = await createSimulationDispatch(liveSimStatus.simulation_id, {
-          incident_id: `INC-${liveSimStatus.simulation_id}`,
+        const res = await createSimulationDispatch(simId, {
+          incident_id: `INC-${simId}`,
           incident_row: resolved.row,
           incident_col: resolved.col,
           personnel_required,
           incident_severity,
         })
+        if (!isCurrent()) return
         const created = adaptBackendDispatchPlan(res?.data || res)
         if (created) {
           setLiveDispatchPlans((prev) => [created, ...prev])
         }
       } catch (err) {
+        if (!isCurrent()) return
         setDispatchError(err?.message || 'Failed to create dispatch plan')
       } finally {
-        setDispatchActionPending(false)
+        if (isCurrent()) {
+          setDispatchActionPending(false)
+        }
       }
     },
     [isLiveMode, liveSimStatus, dispatchActionPending, liveGrid]
@@ -531,24 +612,32 @@ function App() {
   const handleApproveDispatchPlan = useCallback(
     async (dispatchId, decision) => {
       if (!isLiveMode || !liveSimStatus?.simulation_id || dispatchActionPending) return
+      const simId = liveSimStatus.simulation_id
+      const opSeq = mutationSeqRef.current
+      const isCurrent = () =>
+        activeSimIdRef.current === simId && mutationSeqRef.current === opSeq
       setDispatchActionPending(true)
       setDispatchError(null)
       try {
-        const res = await approveSimulationDispatch(liveSimStatus.simulation_id, dispatchId, {
+        const res = await approveSimulationDispatch(simId, dispatchId, {
           approved_by: 'authorized_operator',
           decision,
         })
+        if (!isCurrent()) return
         const updated = adaptBackendDispatchPlan(res?.data || res)
         if (updated) {
           setLiveDispatchPlans((prev) =>
             prev.map((p) => (p.dispatch_id === updated.dispatch_id ? updated : p))
           )
         }
-        await refreshLiveOperationalData(liveSimStatus.simulation_id)
+        await refreshLiveOperationalData(simId)
       } catch (err) {
+        if (!isCurrent()) return
         setDispatchError(err?.message || 'Failed to update dispatch approval')
       } finally {
-        setDispatchActionPending(false)
+        if (isCurrent()) {
+          setDispatchActionPending(false)
+        }
       }
     },
     [isLiveMode, liveSimStatus, dispatchActionPending, refreshLiveOperationalData]
@@ -557,16 +646,24 @@ function App() {
   const handleAllocateResources = useCallback(
     async (strategy = 'optimised') => {
       if (!isLiveMode || !liveSimStatus?.simulation_id || dispatchActionPending) return
+      const simId = liveSimStatus.simulation_id
+      const opSeq = mutationSeqRef.current
+      const isCurrent = () =>
+        activeSimIdRef.current === simId && mutationSeqRef.current === opSeq
       setDispatchActionPending(true)
       setDispatchError(null)
       try {
-        const res = await allocateSimulationResources(liveSimStatus.simulation_id, { strategy })
+        const res = await allocateSimulationResources(simId, { strategy })
+        if (!isCurrent()) return
         setLiveAllocationPlan({ ...(res?.data || res), strategy })
-        await refreshLiveOperationalData(liveSimStatus.simulation_id)
+        await refreshLiveOperationalData(simId)
       } catch (err) {
+        if (!isCurrent()) return
         setDispatchError(err?.message || 'Failed to allocate resources')
       } finally {
-        setDispatchActionPending(false)
+        if (isCurrent()) {
+          setDispatchActionPending(false)
+        }
       }
     },
     [isLiveMode, liveSimStatus, dispatchActionPending, refreshLiveOperationalData]
@@ -593,28 +690,42 @@ function App() {
 
   const handleEvaluateAlerts = useCallback(async () => {
     if (!isLiveMode || !liveSimStatus?.simulation_id || evaluatingAlerts) return
+    const simId = liveSimStatus.simulation_id
+    const opSeq = mutationSeqRef.current
+    const isCurrent = () =>
+      activeSimIdRef.current === simId && mutationSeqRef.current === opSeq
     setEvaluatingAlerts(true)
     setAlertsError(null)
     try {
-      await evaluateSimulationAlerts(liveSimStatus.simulation_id)
-      const alertsRes = await getSimulationAlerts(liveSimStatus.simulation_id)
+      await evaluateSimulationAlerts(simId)
+      if (!isCurrent()) return
+      const alertsRes = await getSimulationAlerts(simId)
+      if (!isCurrent()) return
       setLiveAlerts(adaptBackendAlerts(alertsRes))
     } catch (err) {
+      if (!isCurrent()) return
       setAlertsError(err?.message || 'Failed to evaluate alerts')
     } finally {
-      setEvaluatingAlerts(false)
+      if (isCurrent()) {
+        setEvaluatingAlerts(false)
+      }
     }
   }, [isLiveMode, liveSimStatus, evaluatingAlerts])
 
   const handleAcknowledgeAlert = useCallback(
     async (alertId) => {
       if (!isLiveMode || !liveSimStatus?.simulation_id || ackPendingId) return
+      const simId = liveSimStatus.simulation_id
+      const opSeq = mutationSeqRef.current
+      const isCurrent = () =>
+        activeSimIdRef.current === simId && mutationSeqRef.current === opSeq
       setAckPendingId(alertId)
       setAlertsError(null)
       try {
-        const res = await acknowledgeAlert(liveSimStatus.simulation_id, alertId, {
+        const res = await acknowledgeAlert(simId, alertId, {
           acknowledged_by: 'incident_commander',
         })
+        if (!isCurrent()) return
         const updated = adaptBackendAlert(res?.data || res)
         if (updated) {
           setLiveAlerts((prev) =>
@@ -622,9 +733,12 @@ function App() {
           )
         }
       } catch (err) {
+        if (!isCurrent()) return
         setAlertsError(err?.message || 'Failed to acknowledge alert')
       } finally {
-        setAckPendingId(null)
+        if (isCurrent()) {
+          setAckPendingId(null)
+        }
       }
     },
     [isLiveMode, liveSimStatus, ackPendingId]
@@ -633,13 +747,18 @@ function App() {
   const handleUpdateRecommendationStatus = useCallback(
     async (actionId, status) => {
       if (!isLiveMode || !liveSimStatus?.simulation_id || recUpdatePendingId) return
+      const simId = liveSimStatus.simulation_id
+      const opSeq = mutationSeqRef.current
+      const isCurrent = () =>
+        activeSimIdRef.current === simId && mutationSeqRef.current === opSeq
       setRecUpdatePendingId(actionId)
       setRecsError(null)
       try {
-        const res = await updateRecommendationStatus(liveSimStatus.simulation_id, actionId, {
+        const res = await updateRecommendationStatus(simId, actionId, {
           status,
           updated_by: 'authorized_operator',
         })
+        if (!isCurrent()) return
         const updated = adaptBackendRecommendation(res?.data || res)
         if (updated) {
           setLiveRecommendations((prev) =>
@@ -647,9 +766,12 @@ function App() {
           )
         }
       } catch (err) {
+        if (!isCurrent()) return
         setRecsError(err?.message || 'Failed to update recommendation status')
       } finally {
-        setRecUpdatePendingId(null)
+        if (isCurrent()) {
+          setRecUpdatePendingId(null)
+        }
       }
     },
     [isLiveMode, liveSimStatus, recUpdatePendingId]
@@ -806,7 +928,9 @@ function App() {
               onEvaluateAlerts={handleEvaluateAlerts}
               evaluatingAlerts={evaluatingAlerts}
               liveUnits={liveUnits}
+              unitsError={unitsError}
               liveStations={liveStations}
+              stationsError={stationsError}
               liveDispatchPlans={liveDispatchPlans}
               dispatchLoading={dispatchLoading}
               dispatchError={dispatchError}
@@ -844,6 +968,7 @@ function App() {
               isLiveMode={isLiveMode}
               backendConnected={healthStatus === 'online' && networkOnline}
               liveMetrics={liveMetrics}
+              metricsError={metricsError}
               evaluations={evaluations}
               evalLoading={evalLoading}
               evalError={evalError}
