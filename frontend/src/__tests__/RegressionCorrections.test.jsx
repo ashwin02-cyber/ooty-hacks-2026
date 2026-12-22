@@ -5,6 +5,7 @@ import {
   adaptFireMetrics,
   computeCellAreaHectares,
   isValidGridCoordinate,
+  normalizeRegionBounds,
 } from '../api/adapters'
 import CommandOverview from '../components/CommandOverview'
 import DispatchAlertsView from '../components/dispatch/DispatchAlertsView'
@@ -207,5 +208,58 @@ describe('FIRELINE Regression Corrections', () => {
     )
 
     expect(screen.getByRole('alert')).toHaveTextContent('Failed to load metrics')
+  })
+
+  it('normalizes backend/demo region bounds safely and rejects invalid or inverted bounds', () => {
+    expect(
+      normalizeRegionBounds({ row_start: 4, row_end: 22, col_start: 10, col_end: 34 })
+    ).toEqual({ min_row: 4, max_row: 22, min_col: 10, max_col: 34 })
+
+    expect(
+      normalizeRegionBounds({ min_row: 1, max_row: 5, min_col: 2, max_col: 8 })
+    ).toEqual({ min_row: 1, max_row: 5, min_col: 2, max_col: 8 })
+
+    expect(normalizeRegionBounds({ row_start: 20, row_end: 5, col_start: 0, col_end: 4 })).toBeNull()
+    expect(normalizeRegionBounds({ row_start: 0, row_end: 64, col_start: 0, col_end: 4 })).toBeNull()
+    expect(normalizeRegionBounds({ row_start: 1.5, row_end: 5, col_start: 0, col_end: 4 })).toBeNull()
+    expect(normalizeRegionBounds(null)).toBeNull()
+  })
+
+  it('CommandOverview never displays live sector burning_cells as hectares when area metadata is missing', () => {
+    render(
+      <CommandOverview
+        riskMatrix={new Uint8Array(4096)}
+        simData={{
+          state: new Uint8Array(4096),
+          containmentMask: new Uint8Array(4096),
+          spreadProb: new Float32Array(4096),
+          metrics: {
+            activeCells: 4,
+            burnedCells: 0,
+            containedCells: 0,
+            predictedCells: 0,
+            activeAreaHectares: null,
+            burnedAreaHectares: null,
+            predictedAreaHectares: null,
+            areaHectares: null,
+            cellSizeMeters: null,
+            containmentPct: 0,
+          },
+        }}
+        timestep={1}
+        simStatus="Paused"
+        isLiveMode={true}
+        liveMeta={{ hasGeographicOrigin: false, dataSource: 'synthetic_demo', cellSizeMeters: null }}
+        liveBackendImpact={{
+          all_regions: [
+            { region_id: 'ZONE-TEST', name: 'Test Sector', severity: 'HIGH', burning_cells: 7 },
+          ],
+        }}
+      />
+    )
+
+    expect(screen.getByText('Test Sector')).toBeInTheDocument()
+    expect(screen.getByText('7 cells')).toBeInTheDocument()
+    expect(screen.queryByText('7 ha')).not.toBeInTheDocument()
   })
 })

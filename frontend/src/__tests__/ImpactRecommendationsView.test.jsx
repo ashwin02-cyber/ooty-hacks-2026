@@ -63,6 +63,57 @@ describe('ImpactRecommendationsView', () => {
     expect(screen.queryByText(/Escalate 6 Reserve Personnel/i)).not.toBeInTheDocument()
   })
 
+  it('renders valid live backend geographic region bounds and skips invalid/inverted bounds', () => {
+    render(
+      <ImpactRecommendationsView
+        riskMatrix={new Uint8Array(4096)}
+        simData={{}}
+        isLiveMode={true}
+        backendConnected={true}
+        liveMeta={{ hasGeographicOrigin: true }}
+        liveBackendImpact={{
+          assessment_id: 'IMP-GEO-1',
+          step: 1,
+          overall_severity: 'HIGH',
+          summary: {},
+          currently_affected_regions: [
+            {
+              region_id: 'ZONE-VALID',
+              name: 'Valid Geo Zone',
+              bounds: { row_start: 4, row_end: 22, col_start: 10, col_end: 34 },
+            },
+            {
+              region_id: 'ZONE-INVERTED',
+              name: 'Inverted Zone',
+              bounds: { row_start: 30, row_end: 10, col_start: 5, col_end: 8 },
+            },
+          ],
+          potentially_vulnerable_regions: [
+            {
+              region_id: 'ZONE-OOB',
+              name: 'Out of Bounds Zone',
+              bounds: { row_start: 0, row_end: 64, col_start: 0, col_end: 10 },
+            },
+          ],
+          predicted_affected_regions: [
+            {
+              region_id: 'ZONE-PRED',
+              name: 'Predicted Geo Zone',
+              bounds: { row_start: 10, row_end: 15, col_start: 12, col_end: 18 },
+            },
+          ],
+          all_regions: [],
+        }}
+        liveRecommendations={[]}
+      />
+    )
+
+    const map = screen.getByTestId('wildfire-map-mock')
+    expect(map).toHaveAttribute('data-actual', '1')
+    expect(map).toHaveAttribute('data-threatened', '0')
+    expect(map).toHaveAttribute('data-predicted', '1')
+  })
+
   it('filters recommendation history by status', async () => {
     const user = userEvent.setup()
     render(<ImpactRecommendationsView riskMatrix={new Uint8Array(4096)} simData={{}} />)

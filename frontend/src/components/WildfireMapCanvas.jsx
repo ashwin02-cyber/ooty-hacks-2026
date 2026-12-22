@@ -10,7 +10,7 @@ import {
   cellToBounds,
   cellToLatLng,
 } from '../data/demoWildfireData'
-import { isValidGridCoordinate } from '../api/adapters'
+import { isValidGridCoordinate, normalizeRegionBounds } from '../api/adapters'
 
 function createUnitIcon(unit) {
   const isAir = unit.status === 'AIRBORNE'
@@ -418,8 +418,10 @@ export default function WildfireMapCanvas({
       })}
 
       {impactOverlays?.actualRegions?.map((reg) => {
-        const [[south, west]] = [cellToBounds(reg.bounds.max_row, reg.bounds.min_col)[0]]
-        const [, [north, east]] = cellToBounds(reg.bounds.min_row, reg.bounds.max_col)
+        const b = normalizeRegionBounds(reg?.bounds)
+        if (!b) return null
+        const [[south, west]] = [cellToBounds(b.max_row, b.min_col)[0]]
+        const [, [north, east]] = cellToBounds(b.min_row, b.max_col)
         return (
           <Rectangle
             key={reg.region_id}
@@ -428,7 +430,7 @@ export default function WildfireMapCanvas({
           >
             <Popup>
               <div style={{ fontSize: 12 }}>
-                <strong>Actual Affected: {reg.region_name}</strong>
+                <strong>Actual Affected: {reg.region_name || reg.name}</strong>
               </div>
             </Popup>
           </Rectangle>
@@ -436,8 +438,10 @@ export default function WildfireMapCanvas({
       })}
 
       {impactOverlays?.threatenedRegions?.map((reg) => {
-        const [[south, west]] = [cellToBounds(reg.bounds.max_row, reg.bounds.min_col)[0]]
-        const [, [north, east]] = cellToBounds(reg.bounds.min_row, reg.bounds.max_col)
+        const b = normalizeRegionBounds(reg?.bounds)
+        if (!b) return null
+        const [[south, west]] = [cellToBounds(b.max_row, b.min_col)[0]]
+        const [, [north, east]] = cellToBounds(b.min_row, b.max_col)
         return (
           <Rectangle
             key={reg.region_id}
@@ -446,7 +450,7 @@ export default function WildfireMapCanvas({
           >
             <Popup>
               <div style={{ fontSize: 12 }}>
-                <strong>Currently Threatened: {reg.region_name}</strong>
+                <strong>Currently Threatened: {reg.region_name || reg.name}</strong>
               </div>
             </Popup>
           </Rectangle>
@@ -454,8 +458,10 @@ export default function WildfireMapCanvas({
       })}
 
       {impactOverlays?.predictedRegions?.map((reg) => {
-        const [[south, west]] = [cellToBounds(reg.bounds.max_row, reg.bounds.min_col)[0]]
-        const [, [north, east]] = cellToBounds(reg.bounds.min_row, reg.bounds.max_col)
+        const b = normalizeRegionBounds(reg?.bounds)
+        if (!b) return null
+        const [[south, west]] = [cellToBounds(b.max_row, b.min_col)[0]]
+        const [, [north, east]] = cellToBounds(b.min_row, b.max_col)
         return (
           <Rectangle
             key={reg.region_id}
@@ -464,7 +470,7 @@ export default function WildfireMapCanvas({
           >
             <Popup>
               <div style={{ fontSize: 12 }}>
-                <strong>Predicted Exposure ({reg.prediction_step}): {reg.region_name}</strong>
+                <strong>Predicted Exposure ({reg.prediction_step}): {reg.region_name || reg.name}</strong>
               </div>
             </Popup>
           </Rectangle>
