@@ -61,44 +61,47 @@ describe('FIRELINE Review Corrections Regression Suite', () => {
 
   it('CommandOverview renders live region_id sectors without React missing-key warnings', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    render(
-      <CommandOverview
-        riskMatrix={new Uint8Array(4096)}
-        simData={{
-          state: new Uint8Array(4096),
-          containmentMask: new Uint8Array(4096),
-          spreadProb: new Float32Array(4096),
-          metrics: {
-            activeCells: 4,
-            burnedCells: 0,
-            containedCells: 0,
-            predictedCells: 1,
-            areaHectares: 4,
-            containmentPct: 0,
-          },
-        }}
-        timestep={1}
-        simStatus="Paused"
-        isLiveMode={true}
-        liveMeta={{ hasGeographicOrigin: false, dataSource: 'synthetic_demo' }}
-        liveSimStatus={{ scenario_name: 'live_test' }}
-        liveUnits={[]}
-        liveBackendImpact={{
-          all_regions: [
-            { region_id: 'ZONE-C-VALLEY', name: 'Central Valley Fuel Corridor (Demo)', severity: 'HIGH', burning_cells: 4 },
-            { region_id: 'ZONE-N-RIDGE', name: 'North Ridge Slope (Demo)', severity: 'MODERATE', burning_cells: 0 },
-          ],
-        }}
-      />
-    )
+    try {
+      render(
+        <CommandOverview
+          riskMatrix={new Uint8Array(4096)}
+          simData={{
+            state: new Uint8Array(4096),
+            containmentMask: new Uint8Array(4096),
+            spreadProb: new Float32Array(4096),
+            metrics: {
+              activeCells: 4,
+              burnedCells: 0,
+              containedCells: 0,
+              predictedCells: 1,
+              areaHectares: 4,
+              containmentPct: 0,
+            },
+          }}
+          timestep={1}
+          simStatus="Paused"
+          isLiveMode={true}
+          liveMeta={{ hasGeographicOrigin: false, dataSource: 'synthetic_demo' }}
+          liveSimStatus={{ scenario_name: 'live_test' }}
+          liveUnits={[]}
+          liveBackendImpact={{
+            all_regions: [
+              { region_id: 'ZONE-C-VALLEY', name: 'Central Valley Fuel Corridor (Demo)', severity: 'HIGH', burning_cells: 4 },
+              { region_id: 'ZONE-N-RIDGE', name: 'North Ridge Slope (Demo)', severity: 'MODERATE', burning_cells: 0 },
+            ],
+          }}
+        />
+      )
 
-    expect(screen.getByText('Central Valley Fuel Corridor (Demo)')).toBeInTheDocument()
-    expect(screen.getByText('North Ridge Slope (Demo)')).toBeInTheDocument()
-    const keyWarnings = errorSpy.mock.calls.filter((args) =>
-      args.some((a) => typeof a === 'string' && a.includes('unique "key" prop'))
-    )
-    expect(keyWarnings).toHaveLength(0)
-    errorSpy.mockRestore()
+      expect(screen.getByText('Central Valley Fuel Corridor (Demo)')).toBeInTheDocument()
+      expect(screen.getByText('North Ridge Slope (Demo)')).toBeInTheDocument()
+      const keyWarnings = errorSpy.mock.calls.filter((args) =>
+        args.some((a) => typeof a === 'string' && a.includes('unique "key" prop'))
+      )
+      expect(keyWarnings).toHaveLength(0)
+    } finally {
+      errorSpy.mockRestore()
+    }
   })
 
   it('CommandOverview in Demo Mode preserves sector subtitle and labels Resource deployment as Demo', () => {
