@@ -19,6 +19,8 @@ import {
   DEMO_RISK_TRENDS,
   DEMO_SPREAD_HISTORY,
 } from '../data/demoWildfireData'
+import { formatDemoTimestamp } from '../data/formatTimestamp'
+import ProvenanceBanner from './ProvenanceBanner'
 
 const TOOLTIP_STYLE = {
   backgroundColor: '#f3f3ef',
@@ -28,7 +30,16 @@ const TOOLTIP_STYLE = {
   color: '#181b19',
 }
 
-export default function HistoryAnalyticsView() {
+export default function HistoryAnalyticsView({
+  isLiveMode = false,
+  backendConnected = false,
+  liveMetrics = null,
+  evaluations = [],
+  evalLoading = false,
+  evalError = null,
+  onRunEvaluation,
+  onRefreshEvaluations,
+}) {
   const [query, setQuery] = useState('')
 
   const filteredLog = DEMO_INCIDENT_LOG.filter((item) => {
@@ -42,6 +53,228 @@ export default function HistoryAnalyticsView() {
     )
   })
 
+  if (isLiveMode) {
+    const historyRows = Array.isArray(liveMetrics?.history) ? liveMetrics.history : []
+    const latestEval = evaluations[0] || null
+    const evalChartData = latestEval
+      ? [
+          {
+            metric: 'Burned (ha)',
+            baseline: latestEval.baseline?.burned_area_ha ?? 0,
+            optimised: latestEval.optimised?.burned_area_ha ?? 0,
+          },
+          {
+            metric: 'Suppressed',
+            baseline: latestEval.baseline?.suppressed_cells ?? 0,
+            optimised: latestEval.optimised?.suppressed_cells ?? 0,
+          },
+          {
+            metric: 'Peak burning',
+            baseline: latestEval.baseline?.peak_burning_cells ?? 0,
+            optimised: latestEval.optimised?.peak_burning_cells ?? 0,
+          },
+        ]
+      : []
+
+    return (
+      <div className="analytics-wrap">
+        <div className="analytics-page">
+          <header className="analytics-head">
+            <div>
+              <h1>History &amp; Operational Analytics</h1>
+              <p>
+                Live backend simulation metrics history and baseline vs. optimised strategy evaluations.
+              </p>
+            </div>
+            <span style={{ fontSize: 13, color: '#58605c', whiteSpace: 'nowrap' }}>
+              Live backend · {liveMetrics?.simulation_id || 'Active session'}
+            </span>
+          </header>
+
+          <ProvenanceBanner
+            isDemonstration={false}
+            backendConnected={backendConnected}
+            incompleteNotice="Displaying real backend metrics and evaluation runs on synthetic demo terrain."
+          />
+
+          <section className="analytics-lead" style={{ marginTop: 14 }}>
+            <div className="chart-section">
+              <h3>Simulation Metrics History</h3>
+              <p>Burning cells and cumulative burned area (ha) recorded per step</p>
+              <div style={{ width: '100%', height: 260 }}>
+                {historyRows.length > 0 ? (
+                  <ResponsiveContainer>
+                    <AreaChart data={historyRows} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                      <CartesianGrid stroke="#d6d8d2" strokeDasharray="3 3" />
+                      <XAxis dataKey="step" stroke="#58605c" fontSize={12} />
+                      <YAxis stroke="#58605c" fontSize={12} />
+                      <Tooltip contentStyle={TOOLTIP_STYLE} />
+                      <Legend wrapperStyle={{ fontSize: 13 }} />
+                      <Area
+                        type="monotone"
+                        dataKey="burning_cells"
+                        name="Burning cells"
+                        stroke="#c4372d"
+                        fill="#c4372d"
+                        fillOpacity={0.14}
+                        strokeWidth={2}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="burned_area_hectares"
+                        name="Burned area (ha)"
+                        stroke="#3b3735"
+                        fill="#3b3735"
+                        fillOpacity={0.14}
+                        strokeWidth={2}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="empty-state-note">
+                    No simulation metrics history recorded yet.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="analytics-takeaway">
+              <h3>Current simulation summary</h3>
+              {liveMetrics ? (
+                <dl className="kv-grid" style={{ marginTop: 8 }}>
+                  <dt>Step / Elapsed</dt>
+                  <dd className="coord">
+                    T+{String(liveMetrics.current_step ?? 0).padStart(2, '0')} ({liveMetrics.elapsed_minutes ?? 0} min)
+                  </dd>
+                  <dt>Burning / Burned</dt>
+                  <dd className="coord">
+                    {liveMetrics.total_burning_cells ?? 0} / {liveMetrics.total_burned_cells ?? 0} cells
+                  </dd>
+                  <dt>Burned area</dt>
+                  <dd className="coord">{liveMetrics.total_burned_area_hectares ?? 0} ha</dd>
+                  <dt>Suppressed</dt>
+                  <dd className="coord">{liveMetrics.suppressed_cells ?? 0} cells</dd>
+                  <dt>Containment time</dt>
+                  <dd className="coord">
+                    {typeof liveMetrics.containment_time_minutes === 'number'
+                      ? `${liveMetrics.containment_time_minutes} min`
+                      : 'Not yet contained'}
+                  </dd>
+                  <dt>Resource consumed</dt>
+                  <dd className="coord">{liveMetrics.resource_consumed ?? 0}</dd>
+                </dl>
+              ) : (
+                <div className="empty-state-note">Metrics unavailable.</div>
+              )}
+            </div>
+          </section>
+
+          <section style={{ marginTop: 18 }}>
+            <div className="log-header">
+              <div>
+                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
+                  Baseline vs. Optimised Evaluations
+                </h3>
+                <p style={{ margin: '4px 0 0', fontSize: 13, color: '#58605c' }}>
+                  Deterministic 64×64 synthetic-terrain strategy comparisons (not live operational predictions)
+                </p>
+              </div>
+              <div style={{ display: 'inline-flex', gap: 8 }}>
+                {onRefreshEvaluations && (
+                  <button
+                    type="button"
+                    className="fl-btn"
+                    disabled={evalLoading}
+                    onClick={onRefreshEvaluations}
+                  >
+                    Refresh
+                  </button>
+                )}
+                {onRunEvaluation && (
+                  <button
+                    type="button"
+                    className="fl-btn primary"
+                    disabled={evalLoading}
+                    onClick={() => onRunEvaluation({ steps: 24, seed: 42 })}
+                  >
+                    {evalLoading ? 'Running Evaluation…' : 'Run Evaluation'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {evalError && (
+              <div className="fl-error-banner" role="alert">
+                {evalError}
+              </div>
+            )}
+
+            {latestEval?.methodology_note && (
+              <div className="fl-incomplete-box" role="note" style={{ marginBottom: 12 }}>
+                <strong>Methodology:</strong> {latestEval.methodology_note}
+              </div>
+            )}
+
+            {evalChartData.length > 0 && (
+              <div className="chart-section" style={{ marginBottom: 14 }}>
+                <p>Latest evaluation ({latestEval.evaluation_id}) comparison</p>
+                <div style={{ width: '100%', height: 220 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={evalChartData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                      <CartesianGrid stroke="#d6d8d2" strokeDasharray="3 3" />
+                      <XAxis dataKey="metric" stroke="#58605c" fontSize={12} />
+                      <YAxis stroke="#58605c" fontSize={12} />
+                      <Tooltip contentStyle={TOOLTIP_STYLE} />
+                      <Legend wrapperStyle={{ fontSize: 13 }} />
+                      <Bar dataKey="baseline" name="Baseline" fill="#9aa39e" radius={[2, 2, 0, 0]} />
+                      <Bar dataKey="optimised" name="Optimised" fill="#27734f" radius={[2, 2, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+
+            <div style={{ width: '100%', overflowX: 'auto' }}>
+              <table className="ops-table">
+                <thead>
+                  <tr>
+                    <th>Evaluation ID</th>
+                    <th>Scenario</th>
+                    <th>Steps</th>
+                    <th>Baseline Burned</th>
+                    <th>Optimised Burned</th>
+                    <th style={{ textAlign: 'right' }}>Created</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {evaluations.map((ev) => (
+                    <tr key={ev.evaluation_id}>
+                      <td className="coord">{ev.evaluation_id}</td>
+                      <td>{ev.scenario_name}</td>
+                      <td className="coord">{ev.steps}</td>
+                      <td className="coord">{ev.baseline?.burned_area_ha ?? '—'} ha</td>
+                      <td className="coord">{ev.optimised?.burned_area_ha ?? '—'} ha</td>
+                      <td style={{ textAlign: 'right' }} className="coord" title={ev.created_at}>
+                        {formatDemoTimestamp(ev.created_at)}
+                      </td>
+                    </tr>
+                  ))}
+                  {evaluations.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="empty-state-note">
+                        No backend evaluations recorded yet. Click Run Evaluation to execute one.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="analytics-wrap">
       <div className="analytics-page">
@@ -49,7 +282,7 @@ export default function HistoryAnalyticsView() {
           <div>
             <h1>History &amp; Operational Analytics</h1>
             <p>
-              Spread projections, weather risk trends, and containment performance for the Nilgiris Ridge demonstration scenario.
+              Spread projections, weather risk trends, and containment performance for the Mudumalai-Region Forest Demonstration Scenario.
             </p>
           </div>
           <span style={{ fontSize: 13, color: '#58605c', whiteSpace: 'nowrap' }}>

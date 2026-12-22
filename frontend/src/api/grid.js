@@ -1,4 +1,4 @@
-import { PROVISIONAL_ENDPOINTS, apiClient, assertSimulationId } from './client'
+import { CONFIRMED_ENDPOINTS, PROVISIONAL_ENDPOINTS, apiClient, assertSimulationId } from './client'
 
 function buildRequestConfig(params, config) {
   const mergedParams = { ...config?.params, ...params }
@@ -9,14 +9,13 @@ function buildRequestConfig(params, config) {
 }
 
 /**
- * PROVISIONAL: Fetch actual 64x64 (100m resolution) fire grid state.
- * Actual fire state is kept separate from predicted spread per contract.
- * Endpoint: GET /api/simulations/{id}/grid
+ * Fetch actual 64x64 (100m resolution) fire grid snapshot.
+ * Endpoint: GET /api/simulations/{simulation_id}/grid
  */
 export async function getSimulationGrid(simulationId, params = {}, config = {}) {
   assertSimulationId(simulationId)
   const response = await apiClient.get(
-    PROVISIONAL_ENDPOINTS.simulationGrid(simulationId),
+    CONFIRMED_ENDPOINTS.simulationGrid(simulationId),
     buildRequestConfig(params, config)
   )
   return response.data

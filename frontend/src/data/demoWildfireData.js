@@ -5,15 +5,17 @@
 export const DATA_PROVENANCE = {
   isDemonstration: true,
   label: 'DEMONSTRATION DATA',
-  description: 'Client-side demonstration scenario (Nilgiris Sector). Backend simulation API not connected.',
+  description:
+    'Illustrative forest demonstration scenario in the Mudumalai region. Exact reserve-boundary containment has not been independently verified. No real wildfire is represented.',
 }
 
 export const GRID_SIZE = 64
 export const CELL_METERS = 100
 export const SECTOR_KM = (GRID_SIZE * CELL_METERS) / 1000 // 6.4 km x 6.4 km
 
-// Center coordinates (Nilgiris / Ooty Ridge demonstration sector)
-export const MAP_CENTER = [11.4102, 76.695]
+// Center coordinates: Mudumalai-region forested area, Nilgiris (11.60° N, 76.50° E)
+// Illustrative demonstration geography only — exact reserve-boundary containment unverified; no real wildfire is represented.
+export const MAP_CENTER = [11.6, 76.5]
 
 // Approximate degrees per 100m at ~11.41° N latitude
 const LAT_PER_100M = 100 / 110574
@@ -63,12 +65,9 @@ export function buildRiskMatrix() {
   return risk
 }
 
-// Cell fire states:
-// 0 = unburned
-// 1 = active fire front
-// 2 = burned / smoldering
-// 3 = contained / fireline held
-// 4 = predicted spread (next timestep envelope)
+// Agreed backend fire_state enum (snake_case) kept strictly separate from containment & predictions
+export const FIRE_STATE_KEYS = ['unburned', 'burning', 'burned', 'non_fuel', 'uninitialized']
+export const FIRE_STATE_LABELS = ['Unburned', 'Burning', 'Burned', 'Non-fuel', 'Uninitialized']
 
 const IGNITION_SEEDS = [
   // Primary ridge ignition cluster
@@ -81,6 +80,7 @@ export function simulateGridAtTimestep(timestep, riskMatrix) {
   // Deterministic progression from T=0 to T=24
   const state = new Uint8Array(GRID_SIZE * GRID_SIZE)
   const spreadProb = new Float32Array(GRID_SIZE * GRID_SIZE)
+  const containmentMask = new Uint8Array(GRID_SIZE * GRID_SIZE)
 
   // Track burn time for each cell
   const burnStep = new Int16Array(GRID_SIZE * GRID_SIZE).fill(-1)
@@ -122,7 +122,7 @@ export function simulateGridAtTimestep(timestep, riskMatrix) {
 
         if (isFireline && pressure > 0.35) {
           if (step <= timestep) {
-            state[idx] = 3 // Contained
+            containmentMask[idx] = 1 // Separate containment overlay; fire_state remains unburned (0)
           }
           continue
         }
@@ -153,35 +153,38 @@ export function simulateGridAtTimestep(timestep, riskMatrix) {
   let predictedCount = 0
 
   for (let i = 0; i < state.length; i++) {
-    if (state[i] === 3) {
+    if (containmentMask[i] === 1) {
       containedCount++
       continue
     }
     const bs = burnStep[i]
     if (bs !== -1 && bs <= timestep) {
       if (timestep - bs <= 2) {
-        state[i] = 1 // Active fire front
+        state[i] = 1 // burning
         activeCount++
       } else {
-        state[i] = 2 // Burned / smoldering interior
+        state[i] = 2 // burned
         burnedCount++
       }
     } else if (spreadProb[i] > 0.28) {
-      state[i] = 4 // Predicted spread
+      // Keep actual fire_state as 0 (unburned); prediction lives strictly in spreadProb
       predictedCount++
     }
   }
 
   const totalAffected = activeCount + burnedCount
   const areaHectares = totalAffected // 100m x 100m = 1 hectare per cell
-  const containmentPct = Math.min(
-    94,
-    Math.round((containedCount / Math.max(1, containedCount + activeCount * 0.85)) * 100)
-  )
+  const containmentDenominator = containedCount + activeCount
+  // Containment percentage = contained cells / (contained + active fire front cells)
+  const containmentPct =
+    containmentDenominator === 0
+      ? 0
+      : Math.round((containedCount / containmentDenominator) * 100)
 
   return {
     state,
     spreadProb,
+    containmentMask,
     metrics: {
       activeCells: activeCount,
       burnedCells: burnedCount,
@@ -189,6 +192,7 @@ export function simulateGridAtTimestep(timestep, riskMatrix) {
       predictedCells: predictedCount,
       areaHectares,
       containmentPct,
+      containmentDenominator,
     },
   }
 }

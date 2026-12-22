@@ -10,11 +10,54 @@ export const API_BASE_URL =
 export const REQUEST_TIMEOUT_MS = 10000
 
 /**
+ * Confirmed backend endpoints verified in backend/main.py.
+ */
+export const CONFIRMED_ENDPOINTS = Object.freeze({
+  health: '/health',
+  systemStatus: '/api/system/status',
+  observations: '/api/observations',
+  simulations: '/api/simulations',
+  simulationById: (id) => `/api/simulations/${encodeURIComponent(id)}`,
+  simulationStart: (id) => `/api/simulations/${encodeURIComponent(id)}/start`,
+  simulationPause: (id) => `/api/simulations/${encodeURIComponent(id)}/pause`,
+  simulationStep: (id) => `/api/simulations/${encodeURIComponent(id)}/step`,
+  simulationReset: (id) => `/api/simulations/${encodeURIComponent(id)}/reset`,
+  simulationGrid: (id) => `/api/simulations/${encodeURIComponent(id)}/grid`,
+  simulationMetrics: (id) => `/api/simulations/${encodeURIComponent(id)}/metrics`,
+  simulationImpact: (id) => `/api/simulations/${encodeURIComponent(id)}/impact`,
+  simulationImpactAssess: (id) => `/api/simulations/${encodeURIComponent(id)}/impact/assess`,
+  simulationAlerts: (id) => `/api/simulations/${encodeURIComponent(id)}/alerts`,
+  simulationAlertsEvaluate: (id) => `/api/simulations/${encodeURIComponent(id)}/alerts/evaluate`,
+  simulationAlertAcknowledge: (id, alertId) =>
+    `/api/simulations/${encodeURIComponent(id)}/alerts/${encodeURIComponent(alertId)}/acknowledge`,
+  simulationRecommendations: (id) => `/api/simulations/${encodeURIComponent(id)}/recommendations`,
+  simulationRecommendationStatus: (id, recId) =>
+    `/api/simulations/${encodeURIComponent(id)}/recommendations/${encodeURIComponent(recId)}/status`,
+  simulationUnits: (id) => `/api/simulations/${encodeURIComponent(id)}/units`,
+  simulationAllocate: (id) => `/api/simulations/${encodeURIComponent(id)}/allocate`,
+  simulationStations: (id) => `/api/simulations/${encodeURIComponent(id)}/stations`,
+  simulationDispatch: (id) => `/api/simulations/${encodeURIComponent(id)}/dispatch`,
+  simulationDispatchApprove: (id, dispatchId) =>
+    `/api/simulations/${encodeURIComponent(id)}/dispatch/${encodeURIComponent(dispatchId)}/approve`,
+  evaluationsRun: '/api/evaluations/run',
+  evaluations: '/api/evaluations',
+})
+
+/**
  * Agreed simulation grid constants (snake_case contract).
  * - 64 x 64 grid
  * - 100 metre cell resolution
  * - 10 minutes per simulation step
+ * - Actual fire states: unburned, burning, burned, non_fuel, uninitialized
  */
+export const CONFIRMED_FIRE_STATES = Object.freeze([
+  'unburned',
+  'burning',
+  'burned',
+  'non_fuel',
+  'uninitialized',
+])
+
 export const SIMULATION_CONTRACT = Object.freeze({
   grid_size: 64,
   cell_resolution_meters: 100,
@@ -28,16 +71,7 @@ export const SIMULATION_CONTRACT = Object.freeze({
  * until backend endpoints are verified.
  */
 export const PROVISIONAL_ENDPOINTS = Object.freeze({
-  simulations: '/api/simulations',
-  simulationById: (id) => `/api/simulations/${encodeURIComponent(id)}`,
-  simulationStart: (id) => `/api/simulations/${encodeURIComponent(id)}/start`,
-  simulationPause: (id) => `/api/simulations/${encodeURIComponent(id)}/pause`,
-  simulationStep: (id) => `/api/simulations/${encodeURIComponent(id)}/step`,
-  simulationReset: (id) => `/api/simulations/${encodeURIComponent(id)}/reset`,
-  simulationGrid: (id) => `/api/simulations/${encodeURIComponent(id)}/grid`,
   simulationPredictions: (id) => `/api/simulations/${encodeURIComponent(id)}/predictions`,
-  simulationMetrics: (id) => `/api/simulations/${encodeURIComponent(id)}/metrics`,
-  simulationUnits: (id) => `/api/simulations/${encodeURIComponent(id)}/units`,
 })
 
 export class ApiError extends Error {
@@ -162,9 +196,41 @@ export function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/**
+ * Reusable transport helper returning `{ ok, data, error }` without throwing.
+ * Ensures consistent timeout, AbortSignal, and ApiError normalization.
+ */
+export async function safeApiRequest({
+  method = 'GET',
+  url,
+  data,
+  params,
+  timeout = REQUEST_TIMEOUT_MS,
+  signal,
+  headers,
+} = {}) {
+  try {
+    const response = await apiClient.request({
+      method,
+      url,
+      data,
+      params,
+      timeout,
+      signal,
+      headers,
+    })
+    return { ok: true, data: response.data, error: null }
+  } catch (err) {
+    return { ok: false, data: null, error: normalizeApiError(err) }
+  }
+}
+
 export async function checkBackendHealth(timeoutMs = 1500, signal) {
   try {
-    const response = await apiClient.get('/health', { timeout: timeoutMs, signal })
+    const response = await apiClient.get(CONFIRMED_ENDPOINTS.health, {
+      timeout: timeoutMs,
+      signal,
+    })
     if (isPlainObject(response.data) && response.data.status === 'ok') {
       return { online: true, error: null }
     }
@@ -172,7 +238,7 @@ export async function checkBackendHealth(timeoutMs = 1500, signal) {
       online: false,
       error: new ApiError('Unexpected backend health payload', {
         code: 'INVALID_RESPONSE',
-        endpoint: '/health',
+        endpoint: CONFIRMED_ENDPOINTS.health,
         details: response.data ?? null,
       }),
     }

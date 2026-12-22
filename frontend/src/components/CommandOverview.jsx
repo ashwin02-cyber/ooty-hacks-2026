@@ -5,6 +5,7 @@ import {
   cellToLatLng,
 } from '../data/demoWildfireData'
 import WildfireMapCanvas from './WildfireMapCanvas'
+import SchematicGridCanvas from './SchematicGridCanvas'
 
 const OVERVIEW_LAYERS = {
   gridLines: false,
@@ -19,6 +20,13 @@ export default function CommandOverview({
   simData,
   timestep,
   simStatus,
+  isLiveMode = false,
+  liveMeta = null,
+  liveSimStatus = null,
+  liveError = null,
+  simActionPending = false,
+  onStartLiveSim,
+  onSwitchToDemo,
   onTogglePlay,
   onStepForward,
   onResetSim,
@@ -27,6 +35,9 @@ export default function CommandOverview({
 }) {
   const [selectedSectorId, setSelectedSectorId] = useState('SEC-01')
   const [focusTarget, setFocusTarget] = useState(null)
+
+  const useSchematic = isLiveMode && !liveMeta?.hasGeographicOrigin
+  const maxStep = isLiveMode ? 144 : 24
 
   const metrics = simData?.metrics ?? {
     activeCells: 0,
@@ -52,27 +63,41 @@ export default function CommandOverview({
       <div className="map-column">
         <div className="map-stage">
           <div className="leaflet-full">
-            <WildfireMapCanvas
-              riskMatrix={riskMatrix}
-              simData={simData}
-              layers={OVERVIEW_LAYERS}
-              focusTarget={focusTarget}
-              zoom={13}
-            />
+            {useSchematic ? (
+              <SchematicGridCanvas
+                riskMatrix={riskMatrix}
+                simData={simData}
+                layers={OVERVIEW_LAYERS}
+              />
+            ) : (
+              <WildfireMapCanvas
+                riskMatrix={riskMatrix}
+                simData={simData}
+                layers={OVERVIEW_LAYERS}
+                focusTarget={focusTarget}
+                zoom={13}
+              />
+            )}
           </div>
 
           <div className="map-overlay-legend">
+            {useSchematic && (
+              <span className="coord" style={{ color: '#e69d45' }}>
+                Schematic 64×64 · No CRS/origin
+              </span>
+            )}
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <span className="swatch" style={{ background: '#c4372d' }} /> Active fire
+              <span className="swatch" style={{ background: '#c4372d' }} /> Burning
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
               <span className="swatch" style={{ background: '#3b3735' }} /> Burned
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <span className="swatch" style={{ background: '#c77c1e' }} /> Predicted spread
+              <span className="swatch" style={{ background: '#c77c1e' }} />
+              {isLiveMode ? 'Engine spread est.' : 'Predicted spread'}
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <span className="swatch" style={{ background: '#27734f' }} /> Contained
+              <span className="swatch" style={{ background: '#27734f' }} /> Suppressed
             </span>
             <button className="text-link" onClick={onOpenMap}>
               Open Tactical Map →
@@ -82,30 +107,39 @@ export default function CommandOverview({
 
         <div className="map-transport" aria-label="Simulation controls">
           <div className="map-transport-left">
-            <button className="fl-btn primary" onClick={onTogglePlay}>
+            <button
+              className="fl-btn primary"
+              onClick={onTogglePlay}
+              disabled={simActionPending || (isLiveMode && simStatus === 'Complete')}
+            >
               {simStatus === 'Running' ? 'Pause' : 'Run'}
             </button>
             <button
               className="fl-btn"
               onClick={onStepForward}
-              disabled={timestep >= 24}
+              disabled={simActionPending || timestep >= maxStep || (isLiveMode && simStatus === 'Complete')}
             >
               Step
             </button>
-            <button className="fl-btn" onClick={onResetSim}>
+            <button
+              className="fl-btn"
+              onClick={onResetSim}
+              disabled={simActionPending}
+            >
               Reset
             </button>
           </div>
 
           <div className="map-transport-scrubber">
             <span className="coord" style={{ whiteSpace: 'nowrap' }}>
-              T+{String(timestep).padStart(2, '0')}
+              T+{String(timestep).padStart(2, '0')} ({timestep * 10} min)
             </span>
             <input
               type="range"
               min={0}
-              max={24}
-              value={timestep}
+              max={maxStep}
+              value={Math.min(maxStep, timestep)}
+              disabled={isLiveMode}
               onChange={(e) => onSetTimestep(Number(e.target.value))}
               aria-label="Simulation timestep"
             />
@@ -115,7 +149,9 @@ export default function CommandOverview({
           </div>
 
           <span style={{ color: '#98a19d', whiteSpace: 'nowrap' }}>
-            10 min/step · Demonstration data
+            {isLiveMode
+              ? `10 min/step · Live backend (${liveMeta?.dataSource || 'synthetic_demo'})`
+              : '10 min/step · Demonstration data'}
           </span>
         </div>
       </div>
@@ -124,16 +160,37 @@ export default function CommandOverview({
         {/* A. Incident Identification & Scenario Status */}
         <header className="incident-header-band">
           <div className="incident-title-line">
-            <h1>Nilgiris Ridge Sector</h1>
-            <span className="incident-risk-label">High Risk</span>
+            <h1>{isLiveMode ? liveSimStatus?.scenario_name || 'Live Simulation' : 'Mudumalai-Region Forest Demonstration Scenario'}</h1>
+            <span className="incident-risk-label">{isLiveMode ? 'Live Synthetic' : 'High Risk'}</span>
           </div>
+          {liveError && (
+            <div className="fl-error-banner" role="alert">
+              <div>{liveError}</div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                {onStartLiveSim && (
+                  <button type="button" className="fl-btn" onClick={onStartLiveSim}>
+                    New Live Sim
+                  </button>
+                )}
+                {isLiveMode && onSwitchToDemo && (
+                  <button type="button" className="fl-btn" onClick={onSwitchToDemo}>
+                    Use Demo Mode
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
           <dl className="incident-meta-grid">
             <dt>Weather</dt>
-            <dd>31 km/h ENE · RH 26% (Demo)</dd>
+            <dd>{isLiveMode ? 'Backend synthetic env (9.5 m/s @ 80°)' : '31 km/h ENE · RH 26% (Demo)'}</dd>
             <dt>Grid</dt>
             <dd>64 × 64 cells · 100 m resolution</dd>
             <dt>Data source</dt>
-            <dd>Demonstration scenario (non-live)</dd>
+            <dd>
+              {isLiveMode
+                ? `Live backend · ${liveMeta?.dataSource || 'synthetic_demo'} (non-geographic)`
+                : 'Illustrative forest demonstration scenario in the Mudumalai region. Exact reserve-boundary containment has not been independently verified. No real wildfire is represented.'}
+            </dd>
           </dl>
         </header>
 
@@ -141,12 +198,17 @@ export default function CommandOverview({
         <section className="sheet-section">
           <div className="sheet-section-head">
             <h2>Situation assessment</h2>
-            <span>Demo model · T+{String(timestep).padStart(2, '0')}</span>
+            <span>{isLiveMode ? `Live engine · T+${String(timestep).padStart(2, '0')}` : `Demo model · T+${String(timestep).padStart(2, '0')}`}</span>
           </div>
 
           <div className="situation-lead">
             <span className="situation-area">{metrics.areaHectares} ha affected</span>
-            <span className="situation-contain">{metrics.containmentPct}% contained</span>
+            <span
+              className="situation-contain"
+              title="Containment = contained cells / (contained + active fire front cells)"
+            >
+              {metrics.containmentPct}% contained
+            </span>
           </div>
 
           <div className="contain-track">
@@ -158,9 +220,9 @@ export default function CommandOverview({
 
           <div className="situation-kv">
             <div>
-              <span className="situation-kv-label">Active fire cells</span>
+              <span className="situation-kv-label">Active fire</span>
               <span className="situation-kv-val" style={{ color: '#c4372d' }}>
-                {metrics.activeCells}
+                {metrics.activeCells} cells · {metrics.activeCells} ha
               </span>
             </div>
             <div>
@@ -180,7 +242,7 @@ export default function CommandOverview({
         <section className="sheet-section">
           <div className="sheet-section-head">
             <h2>Sector assessment</h2>
-            <span>Click row to focus map</span>
+            <span>Static T+24 demo ref · Click row to focus</span>
           </div>
 
           <table className="ops-table">

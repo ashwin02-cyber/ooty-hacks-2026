@@ -18,20 +18,24 @@ describe('api/services', () => {
   })
 
   describe('simulations.js', () => {
-    it('creates and fetches simulations using provisional routes', async () => {
-      const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: { id: 'sim-1' } })
-      const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { id: 'sim-1', status: 'paused' } })
+    it('creates and fetches simulations using confirmed routes', async () => {
+      const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: { simulation_id: 'sim-1' } })
+      const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { simulation_id: 'sim-1', status: 'paused' } })
 
-      const created = await createSimulation({ scenario: 'demo' })
-      expect(postSpy).toHaveBeenCalledWith('/api/simulations', { scenario: 'demo' }, {})
-      expect(created).toEqual({ id: 'sim-1' })
+      const created = await createSimulation({ simulation_id: 'sim-1', scenario_name: 'demo' })
+      expect(postSpy).toHaveBeenCalledWith(
+        '/api/simulations',
+        { simulation_id: 'sim-1', scenario_name: 'demo' },
+        {}
+      )
+      expect(created).toEqual({ simulation_id: 'sim-1' })
 
       const fetched = await getSimulation('sim/1')
       expect(getSpy).toHaveBeenCalledWith('/api/simulations/sim%2F1', {})
-      expect(fetched).toEqual({ id: 'sim-1', status: 'paused' })
+      expect(fetched).toEqual({ simulation_id: 'sim-1', status: 'paused' })
     })
 
-    it('sends undefined POST body for start, pause, step, and reset', async () => {
+    it('sends expected POST bodies for start, pause, step, and reset', async () => {
       const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: { ok: true } })
 
       await startSimulation('sim-1')
@@ -41,7 +45,7 @@ describe('api/services', () => {
       expect(postSpy).toHaveBeenNthCalledWith(2, '/api/simulations/sim-1/pause', undefined, {})
 
       await stepSimulation('sim-1')
-      expect(postSpy).toHaveBeenNthCalledWith(3, '/api/simulations/sim-1/step', undefined, {})
+      expect(postSpy).toHaveBeenNthCalledWith(3, '/api/simulations/sim-1/step', {}, {})
 
       await resetSimulation('sim-1')
       expect(postSpy).toHaveBeenNthCalledWith(4, '/api/simulations/sim-1/reset', undefined, {})

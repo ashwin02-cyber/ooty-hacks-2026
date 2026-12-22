@@ -1,0 +1,204 @@
+import { useMemo, useState } from 'react'
+import { cellToLatLng } from '../../data/demoWildfireData'
+import {
+  DEMO_DISPATCH_SUMMARY,
+  DEMO_FIREFIGHTER_ALERTS,
+  DEMO_STATIONS,
+} from '../../data/demoDispatchData'
+import WildfireMapCanvas from '../WildfireMapCanvas'
+import SchematicGridCanvas from '../SchematicGridCanvas'
+import ProvenanceBanner from '../ProvenanceBanner'
+import AlertCentrePanel from './AlertCentrePanel'
+import MultiStationDispatchPanel from './MultiStationDispatchPanel'
+import PersonnelAssignmentTable from './PersonnelAssignmentTable'
+import FirefighterExposurePanel from './FirefighterExposurePanel'
+
+const SAFETY_MAP_LAYERS = {
+  gridLines: false,
+  fireCells: true,
+  riskZones: true,
+  predictedSpread: true,
+  responseUnits: false,
+}
+
+export default function DispatchAlertsView({
+  riskMatrix,
+  simData,
+  backendConnected = false,
+  isLiveMode = false,
+  liveMeta = null,
+  liveStep = 0,
+  liveAiExposure = null,
+  liveAlerts = [],
+  alertsLoading = false,
+  alertsError = null,
+  ackPendingId = null,
+  onAcknowledgeAlert,
+  onEvaluateAlerts,
+  evaluatingAlerts = false,
+  liveUnits = [],
+  liveStations = [],
+  liveDispatchPlans = [],
+  dispatchLoading = false,
+  dispatchError = null,
+  dispatchActionPending = false,
+  liveAllocationPlan = null,
+  onCreateDispatchPlan,
+  onApproveDispatchPlan,
+  onAllocateResources,
+}) {
+  const activeAlerts = isLiveMode ? liveAlerts : DEMO_FIREFIGHTER_ALERTS
+  const [selectedAlertId, setSelectedAlertId] = useState(
+    DEMO_FIREFIGHTER_ALERTS[0]?.alert_id || null
+  )
+  const [focusTarget, setFocusTarget] = useState(null)
+  const [showAlertsLayer, setShowAlertsLayer] = useState(true)
+  const [showStationsLayer, setShowStationsLayer] = useState(true)
+
+  const useSchematic = isLiveMode && !liveMeta?.hasGeographicOrigin
+
+  const safetyOverlays = useMemo(
+    () => ({
+      alerts: showAlertsLayer ? DEMO_FIREFIGHTER_ALERTS : [],
+      stations: showStationsLayer ? DEMO_STATIONS : [],
+      selectedAlertId,
+    }),
+    [showAlertsLayer, showStationsLayer, selectedAlertId]
+  )
+
+  const handleSelectAlert = (alert) => {
+    setSelectedAlertId(alert.alert_id)
+    setFocusTarget(cellToLatLng(alert.row, alert.col))
+  }
+
+  const handleSelectAssignment = (assignment) => {
+    setFocusTarget(cellToLatLng(assignment.row, assignment.col))
+  }
+
+  const hasUnavailableDistance = DEMO_FIREFIGHTER_ALERTS.some(
+    (a) => a.distance_to_fire_meters === null
+  )
+
+  return (
+    <div className="overview-split">
+      <div className="map-column">
+        <div className="map-stage">
+          <div className="leaflet-full">
+            {useSchematic ? (
+              <SchematicGridCanvas
+                riskMatrix={riskMatrix}
+                simData={simData}
+                layers={SAFETY_MAP_LAYERS}
+                units={liveUnits}
+                stations={liveStations}
+              />
+            ) : (
+              <WildfireMapCanvas
+                riskMatrix={riskMatrix}
+                simData={simData}
+                layers={SAFETY_MAP_LAYERS}
+                focusTarget={focusTarget}
+                zoom={13}
+                safetyOverlays={safetyOverlays}
+              />
+            )}
+          </div>
+
+          <div className="map-overlay-legend">
+            {useSchematic ? (
+              <span className="coord" style={{ color: '#e69d45' }}>
+                Schematic 64×64 · No CRS/origin
+              </span>
+            ) : (
+              <>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={showAlertsLayer}
+                    onChange={(e) => setShowAlertsLayer(e.target.checked)}
+                  />
+                  <span className="swatch" style={{ background: '#c4372d', borderRadius: '50%' }} />
+                  Safety alerts ({DEMO_FIREFIGHTER_ALERTS.length})
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={showStationsLayer}
+                    onChange={(e) => setShowStationsLayer(e.target.checked)}
+                  />
+                  <span className="swatch" style={{ background: '#27734f', borderRadius: '50%' }} />
+                  Stations ({DEMO_STATIONS.length})
+                </label>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <aside className="incident-sheet">
+        <header className="incident-header-band">
+          <div className="incident-title-line">
+            <h1>Firefighter Safety &amp; Dispatch</h1>
+            <span className="incident-risk-label">
+              {isLiveMode ? 'Live Exposure' : 'Multi-Station'}
+            </span>
+          </div>
+          <ProvenanceBanner
+            isDemonstration={!isLiveMode}
+            backendConnected={backendConnected}
+            incompleteNotice={
+              isLiveMode
+                ? 'Displaying live backend AI exposure, alerts, stations, units, and multi-station dispatch.'
+                : hasUnavailableDistance
+                  ? 'Some perimeter distances are unavailable and marked explicitly.'
+                  : null
+            }
+          />
+        </header>
+
+        {isLiveMode && (
+          <FirefighterExposurePanel
+            exposureData={liveAiExposure}
+            currentStep={liveStep}
+          />
+        )}
+
+        <AlertCentrePanel
+          alerts={activeAlerts}
+          selectedAlertId={selectedAlertId}
+          onSelectAlert={handleSelectAlert}
+          isDemonstration={!isLiveMode}
+          onAcknowledgeAlert={isLiveMode ? onAcknowledgeAlert : undefined}
+          onEvaluateAlerts={isLiveMode ? onEvaluateAlerts : undefined}
+          evaluating={isLiveMode ? evaluatingAlerts : false}
+          ackPendingId={isLiveMode ? ackPendingId : null}
+          loading={isLiveMode ? alertsLoading : false}
+          error={isLiveMode ? alertsError : null}
+        />
+
+        <MultiStationDispatchPanel
+          dispatch={DEMO_DISPATCH_SUMMARY}
+          isDemonstration={!isLiveMode}
+          stations={liveStations}
+          dispatchPlans={liveDispatchPlans}
+          loading={isLiveMode ? dispatchLoading : false}
+          error={isLiveMode ? dispatchError : null}
+          actionPending={dispatchActionPending}
+          onCreateDispatchPlan={isLiveMode ? onCreateDispatchPlan : undefined}
+          onApproveDispatchPlan={isLiveMode ? onApproveDispatchPlan : undefined}
+        />
+
+        <PersonnelAssignmentTable
+          assignments={isLiveMode ? liveUnits : DEMO_DISPATCH_SUMMARY.assignments}
+          totalAssignedPersonnel={DEMO_DISPATCH_SUMMARY.personnel_assigned}
+          stationCount={DEMO_DISPATCH_SUMMARY.supporting_stations.length}
+          isDemonstration={!isLiveMode}
+          onSelectAssignment={!isLiveMode ? handleSelectAssignment : undefined}
+          onAllocateResources={isLiveMode ? onAllocateResources : undefined}
+          allocationPlan={isLiveMode ? liveAllocationPlan : null}
+          allocating={dispatchActionPending}
+        />
+      </aside>
+    </div>
+  )
+}

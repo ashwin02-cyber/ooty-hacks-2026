@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { MapContainer, TileLayer, Marker, Popup, Rectangle, useMap, useMapEvents } from 'react-leaflet'
+import { MapContainer, TileLayer, Marker, Popup, Rectangle, CircleMarker, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
@@ -99,6 +99,7 @@ function GridCanvasOverlay({ riskMatrix, simData, layers, selectedCell }) {
       const cellH = totalH / GRID_SIZE
 
       const state = simData?.state
+      const containmentMask = simData?.containmentMask
       const hasState = Boolean(state && typeof state.length === 'number')
       const hasRisk = Boolean(riskMatrix && typeof riskMatrix.length === 'number')
 
@@ -122,10 +123,20 @@ function GridCanvasOverlay({ riskMatrix, simData, layers, selectedCell }) {
           }
 
           const cellState = hasState && idx < state.length ? (state[idx] ?? 0) : 0
+          const isContained = Boolean(containmentMask && idx < containmentMask.length && containmentMask[idx] === 1)
 
           if (layers.fireCells) {
-            if (cellState === 1) {
-              // Active fire front
+            if (isContained) {
+              // Contained fireline (separate overlay, not a fire_state)
+              ctx.fillStyle = 'rgba(39, 115, 79, 0.74)'
+              ctx.fillRect(x, y, cellW, cellH)
+              if (cellW >= 4) {
+                ctx.strokeStyle = 'rgba(29, 89, 61, 0.9)'
+                ctx.lineWidth = 0.85
+                ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, cellW - 1), Math.max(0, cellH - 1))
+              }
+            } else if (cellState === 1) {
+              // burning
               ctx.fillStyle = 'rgba(196, 55, 45, 0.78)'
               ctx.fillRect(x, y, cellW, cellH)
               if (cellW >= 4) {
@@ -134,7 +145,7 @@ function GridCanvasOverlay({ riskMatrix, simData, layers, selectedCell }) {
                 ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, cellW - 1), Math.max(0, cellH - 1))
               }
             } else if (cellState === 2) {
-              // Burned / smoldering
+              // burned
               ctx.fillStyle = 'rgba(46, 43, 42, 0.62)'
               ctx.fillRect(x, y, cellW, cellH)
               if (cellW >= 4) {
@@ -143,19 +154,14 @@ function GridCanvasOverlay({ riskMatrix, simData, layers, selectedCell }) {
                 ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, cellW - 1), Math.max(0, cellH - 1))
               }
             } else if (cellState === 3) {
-              // Contained line
-              ctx.fillStyle = 'rgba(39, 115, 79, 0.74)'
+              // non_fuel
+              ctx.fillStyle = 'rgba(120, 128, 124, 0.35)'
               ctx.fillRect(x, y, cellW, cellH)
-              if (cellW >= 4) {
-                ctx.strokeStyle = 'rgba(29, 89, 61, 0.9)'
-                ctx.lineWidth = 0.85
-                ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, cellW - 1), Math.max(0, cellH - 1))
-              }
             }
           }
 
-          if (layers.predictedSpread && cellState === 4) {
-            // Predicted spread: muted amber + diagonal hatch
+          if (layers.predictedSpread && cellState === 0 && !isContained && (simData?.spreadProb?.[idx] ?? 0) > 0.28) {
+            // Predicted spread: muted amber + diagonal hatch (separate from actual fire_state)
             ctx.fillStyle = 'rgba(184, 110, 24, 0.24)'
             ctx.fillRect(x, y, cellW, cellH)
             if (cellW >= 5) {
@@ -220,7 +226,16 @@ function GridCanvasOverlay({ riskMatrix, simData, layers, selectedCell }) {
 function FocusController({ focusTarget }) {
   const map = useMap()
   useEffect(() => {
-    if (!focusTarget) return
+    if (!focusTarget) {
+      map.fitBounds(
+        [
+          [GRID_BOUNDS.south, GRID_BOUNDS.west],
+          [GRID_BOUNDS.north, GRID_BOUNDS.east],
+        ],
+        { padding: [24, 24], maxZoom: 13 }
+      )
+      return
+    }
     map.flyTo(focusTarget, Math.max(map.getZoom(), 14), { duration: 0.45 })
   }, [map, focusTarget])
   return null
@@ -258,6 +273,8 @@ export default function WildfireMapCanvas({
   onHoverCoord,
   focusTarget,
   zoom = 13,
+  safetyOverlays = null,
+  impactOverlays = null,
 }) {
   const unitIcons = useMemo(() => {
     const map = {}
@@ -330,6 +347,112 @@ export default function WildfireMapCanvas({
             </Popup>
           </Marker>
         ))}
+
+      {safetyOverlays?.stations?.map((station) => (
+        <CircleMarker
+          key={station.station_id}
+          center={cellToLatLng(station.row, station.col)}
+          radius={7}
+          pathOptions={{ color: '#ffffff', weight: 1.5, fillColor: '#27734f', fillOpacity: 0.9 }}
+        >
+          <Popup>
+            <div style={{ minWidth: 180, fontSize: 12, lineHeight: 1.45 }}>
+              <strong>{station.station_name}</strong> ({station.station_id})
+              <div>Status: {station.status}</div>
+              <div>Committed: {station.personnel_committed} personnel</div>
+              <div>Cell R{station.row}:C{station.col}</div>
+            </div>
+          </Popup>
+        </CircleMarker>
+      ))}
+
+      {safetyOverlays?.alerts?.map((alert) => {
+        const isSelected = safetyOverlays.selectedAlertId === alert.alert_id
+        const sevColor =
+          alert.alert_severity === 'CRITICAL'
+            ? '#c4372d'
+            : alert.alert_severity === 'HIGH'
+              ? '#b86e18'
+              : alert.alert_severity === 'MODERATE'
+                ? '#7b6f2b'
+                : '#27734f'
+        return (
+          <CircleMarker
+            key={alert.alert_id}
+            center={cellToLatLng(alert.row, alert.col)}
+            radius={isSelected ? 12 : alert.alert_severity === 'CRITICAL' ? 10 : 8}
+            pathOptions={{
+              color: isSelected ? '#ffffff' : sevColor,
+              weight: isSelected ? 3 : 2,
+              fillColor: sevColor,
+              fillOpacity: isSelected ? 0.45 : 0.25,
+            }}
+          >
+            <Popup>
+              <div style={{ minWidth: 200, fontSize: 12, lineHeight: 1.45 }}>
+                <strong>{alert.firefighter_id}</strong> · {alert.alert_severity}
+                <div>Station: {alert.assigned_station}</div>
+                <div>{alert.alert_reason}</div>
+                <div>Cell R{alert.row}:C{alert.col}</div>
+              </div>
+            </Popup>
+          </CircleMarker>
+        )
+      })}
+
+      {impactOverlays?.actualRegions?.map((reg) => {
+        const [[south, west]] = [cellToBounds(reg.bounds.max_row, reg.bounds.min_col)[0]]
+        const [, [north, east]] = cellToBounds(reg.bounds.min_row, reg.bounds.max_col)
+        return (
+          <Rectangle
+            key={reg.region_id}
+            bounds={[[south, west], [north, east]]}
+            pathOptions={{ color: '#c4372d', weight: 2, fillColor: '#c4372d', fillOpacity: 0.16 }}
+          >
+            <Popup>
+              <div style={{ fontSize: 12 }}>
+                <strong>Actual Affected: {reg.region_name}</strong>
+              </div>
+            </Popup>
+          </Rectangle>
+        )
+      })}
+
+      {impactOverlays?.threatenedRegions?.map((reg) => {
+        const [[south, west]] = [cellToBounds(reg.bounds.max_row, reg.bounds.min_col)[0]]
+        const [, [north, east]] = cellToBounds(reg.bounds.min_row, reg.bounds.max_col)
+        return (
+          <Rectangle
+            key={reg.region_id}
+            bounds={[[south, west], [north, east]]}
+            pathOptions={{ color: '#b86e18', weight: 2, dashArray: '5 4', fillColor: '#b86e18', fillOpacity: 0.12 }}
+          >
+            <Popup>
+              <div style={{ fontSize: 12 }}>
+                <strong>Currently Threatened: {reg.region_name}</strong>
+              </div>
+            </Popup>
+          </Rectangle>
+        )
+      })}
+
+      {impactOverlays?.predictedRegions?.map((reg) => {
+        const [[south, west]] = [cellToBounds(reg.bounds.max_row, reg.bounds.min_col)[0]]
+        const [, [north, east]] = cellToBounds(reg.bounds.min_row, reg.bounds.max_col)
+        return (
+          <Rectangle
+            key={reg.region_id}
+            bounds={[[south, west], [north, east]]}
+            pathOptions={{ color: '#7b6f2b', weight: 1.5, dashArray: '2 4', fillColor: '#b86e18', fillOpacity: 0.08 }}
+          >
+            <Popup>
+              <div style={{ fontSize: 12 }}>
+                <strong>Predicted Exposure ({reg.prediction_step}): {reg.region_name}</strong>
+              </div>
+            </Popup>
+          </Rectangle>
+        )
+      })}
     </MapContainer>
   )
 }

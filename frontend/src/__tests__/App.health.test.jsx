@@ -40,7 +40,7 @@ describe('App backend health & network handling', () => {
 
     render(<App />)
     expect(screen.getByText(/Checking backend… · Demo mode/i)).toBeInTheDocument()
-    expect(screen.getByText('Nilgiris Ridge Sector')).toBeInTheDocument()
+    expect(screen.getByText('Mudumalai-Region Forest Demonstration Scenario')).toBeInTheDocument()
 
     await waitFor(() => {
       expect(resolveHealth).toBeTypeOf('function')

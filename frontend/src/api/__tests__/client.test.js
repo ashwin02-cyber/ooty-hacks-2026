@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   API_BASE_URL,
   ApiError,
+  CONFIRMED_ENDPOINTS,
+  CONFIRMED_FIRE_STATES,
   PROVISIONAL_ENDPOINTS,
   REQUEST_TIMEOUT_MS,
   SIMULATION_CONTRACT,
@@ -10,6 +12,7 @@ import {
   checkBackendHealth,
   isPlainObject,
   normalizeApiError,
+  safeApiRequest,
 } from '../client'
 
 describe('api/client', () => {
@@ -25,7 +28,8 @@ describe('api/client', () => {
       cell_resolution_meters: 100,
       step_duration_minutes: 10,
     })
-    expect(PROVISIONAL_ENDPOINTS.simulationById('sim/1')).toBe('/api/simulations/sim%2F1')
+    expect(CONFIRMED_ENDPOINTS.simulationById('sim/1')).toBe('/api/simulations/sim%2F1')
+    expect(PROVISIONAL_ENDPOINTS.simulationPredictions('sim/1')).toBe('/api/simulations/sim%2F1/predictions')
   })
 
   describe('assertSimulationId', () => {
@@ -169,6 +173,43 @@ describe('api/client', () => {
       expect(isPlainObject([])).toBe(false)
       expect(isPlainObject(null)).toBe(false)
       expect(isPlainObject('str')).toBe(false)
+    })
+  })
+
+  describe('CONFIRMED_ENDPOINTS and safeApiRequest', () => {
+    it('exposes confirmed endpoints separately from provisional endpoints', () => {
+      expect(CONFIRMED_ENDPOINTS.health).toBe('/health')
+      expect(CONFIRMED_ENDPOINTS.observations).toBe('/api/observations')
+      expect(CONFIRMED_ENDPOINTS.simulations).toBe('/api/simulations')
+      expect(CONFIRMED_FIRE_STATES).toEqual([
+        'unburned',
+        'burning',
+        'burned',
+        'non_fuel',
+        'uninitialized',
+      ])
+    })
+
+    it('returns { ok: true, data, error: null } on success', async () => {
+      const spy = vi.spyOn(apiClient, 'request').mockResolvedValue({
+        data: { status: 'ok' },
+      })
+
+      const res = await safeApiRequest({ method: 'GET', url: '/health' })
+      expect(spy).toHaveBeenCalled()
+      expect(res).toEqual({ ok: true, data: { status: 'ok' }, error: null })
+    })
+
+    it('returns { ok: false, data: null, error } with normalized ApiError on failure', async () => {
+      vi.spyOn(apiClient, 'request').mockRejectedValue(
+        new ApiError('Not found', { status: 404, code: 'ENDPOINT_NOT_FOUND', endpoint: '/missing' })
+      )
+
+      const res = await safeApiRequest({ method: 'GET', url: '/missing' })
+      expect(res.ok).toBe(false)
+      expect(res.data).toBeNull()
+      expect(res.error).toBeInstanceOf(ApiError)
+      expect(res.error.code).toBe('ENDPOINT_NOT_FOUND')
     })
   })
 })

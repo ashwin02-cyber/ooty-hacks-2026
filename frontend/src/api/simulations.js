@@ -1,32 +1,45 @@
-import { PROVISIONAL_ENDPOINTS, apiClient, assertSimulationId } from './client'
+import { CONFIRMED_ENDPOINTS, apiClient, assertSimulationId } from './client'
 
 /**
- * PROVISIONAL: Create a new wildfire simulation session on the backend.
- * Endpoint: POST /api/simulations
+ * List active in-memory simulations on the backend.
+ * Endpoint: GET /api/simulations
  */
-export async function createSimulation(payload = {}, config = {}) {
-  const response = await apiClient.post(PROVISIONAL_ENDPOINTS.simulations, payload, config)
+export async function listSimulations(config = {}) {
+  const response = await apiClient.get(CONFIRMED_ENDPOINTS.simulations, config)
   return response.data
 }
 
 /**
- * PROVISIONAL: Fetch current simulation metadata and status.
- * Endpoint: GET /api/simulations/{id}
+ * Create a new wildfire simulation session on the backend.
+ * Requires `simulation_id` (1-64 chars) in payload.
+ * Endpoint: POST /api/simulations
+ */
+export async function createSimulation(payload, config = {}) {
+  if (!payload || typeof payload.simulation_id !== 'string' || !payload.simulation_id.trim()) {
+    throw new Error('simulation_id is required to create a simulation')
+  }
+  const response = await apiClient.post(CONFIRMED_ENDPOINTS.simulations, payload, config)
+  return response.data
+}
+
+/**
+ * Fetch current simulation metadata and status.
+ * Endpoint: GET /api/simulations/{simulation_id}
  */
 export async function getSimulation(simulationId, config = {}) {
   assertSimulationId(simulationId)
-  const response = await apiClient.get(PROVISIONAL_ENDPOINTS.simulationById(simulationId), config)
+  const response = await apiClient.get(CONFIRMED_ENDPOINTS.simulationById(simulationId), config)
   return response.data
 }
 
 /**
- * PROVISIONAL: Start or resume simulation execution.
- * Endpoint: POST /api/simulations/{id}/start
+ * Start or resume simulation execution.
+ * Endpoint: POST /api/simulations/{simulation_id}/start
  */
 export async function startSimulation(simulationId, config = {}) {
   assertSimulationId(simulationId)
   const response = await apiClient.post(
-    PROVISIONAL_ENDPOINTS.simulationStart(simulationId),
+    CONFIRMED_ENDPOINTS.simulationStart(simulationId),
     undefined,
     config
   )
@@ -34,13 +47,13 @@ export async function startSimulation(simulationId, config = {}) {
 }
 
 /**
- * PROVISIONAL: Pause simulation execution.
- * Endpoint: POST /api/simulations/{id}/pause
+ * Pause simulation execution.
+ * Endpoint: POST /api/simulations/{simulation_id}/pause
  */
 export async function pauseSimulation(simulationId, config = {}) {
   assertSimulationId(simulationId)
   const response = await apiClient.post(
-    PROVISIONAL_ENDPOINTS.simulationPause(simulationId),
+    CONFIRMED_ENDPOINTS.simulationPause(simulationId),
     undefined,
     config
   )
@@ -48,27 +61,27 @@ export async function pauseSimulation(simulationId, config = {}) {
 }
 
 /**
- * PROVISIONAL: Advance simulation by one 10-minute step.
- * Endpoint: POST /api/simulations/{id}/step
+ * Advance simulation by one 10-minute step.
+ * Endpoint: POST /api/simulations/{simulation_id}/step
  */
-export async function stepSimulation(simulationId, config = {}) {
+export async function stepSimulation(simulationId, payload = {}, config = {}) {
   assertSimulationId(simulationId)
   const response = await apiClient.post(
-    PROVISIONAL_ENDPOINTS.simulationStep(simulationId),
-    undefined,
+    CONFIRMED_ENDPOINTS.simulationStep(simulationId),
+    payload,
     config
   )
   return response.data
 }
 
 /**
- * PROVISIONAL: Reset simulation back to initial state.
- * Endpoint: POST /api/simulations/{id}/reset
+ * Reset simulation back to initial state.
+ * Endpoint: POST /api/simulations/{simulation_id}/reset
  */
 export async function resetSimulation(simulationId, config = {}) {
   assertSimulationId(simulationId)
   const response = await apiClient.post(
-    PROVISIONAL_ENDPOINTS.simulationReset(simulationId),
+    CONFIRMED_ENDPOINTS.simulationReset(simulationId),
     undefined,
     config
   )

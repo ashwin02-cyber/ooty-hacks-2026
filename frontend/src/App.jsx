@@ -1,13 +1,62 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { checkBackendHealth } from './api/client'
+import {
+  createSimulation,
+  pauseSimulation,
+  resetSimulation,
+  startSimulation,
+  stepSimulation,
+} from './api/simulations'
+import { getSimulationGrid } from './api/grid'
+import {
+  acknowledgeAlert,
+  approveSimulationDispatch,
+  createSimulationDispatch,
+  evaluateSimulationAlerts,
+  getSimulationAlerts,
+  getSimulationDispatch,
+  getSimulationStations,
+} from './api/dispatch'
+import {
+  assessSimulationImpact,
+  getSimulationImpact,
+  getSimulationRecommendations,
+  updateRecommendationStatus,
+} from './api/impact'
+import { getSimulationMetrics, listEvaluations, runEvaluation } from './api/metrics'
+import { allocateSimulationResources, getSimulationUnits } from './api/units'
+import {
+  adaptAiExposureAssessments,
+  adaptAiRegionalImpact,
+  adaptBackendAlert,
+  adaptBackendAlerts,
+  adaptBackendDispatchPlan,
+  adaptBackendDispatchPlans,
+  adaptBackendImpactAssessment,
+  adaptBackendRecommendation,
+  adaptBackendRecommendations,
+  adaptBackendStations,
+  adaptBackendUnits,
+  adaptFireMetrics,
+  adaptGridSnapshot,
+  applyChangedCells,
+} from './api/adapters'
 import './App.css'
 import { buildRiskMatrix, simulateGridAtTimestep } from './data/demoWildfireData'
 import CommandOverview from './components/CommandOverview'
 import TacticalMapView from './components/TacticalMapView'
+import DispatchAlertsView from './components/dispatch/DispatchAlertsView'
+import ImpactRecommendationsView from './components/impact/ImpactRecommendationsView'
 import HistoryAnalyticsView from './components/HistoryAnalyticsView'
 import ErrorBoundary from './components/ErrorBoundary'
 
-const TABS = ['Command Overview', 'Tactical Map', 'History & Analytics']
+const TABS = [
+  'Command Overview',
+  'Tactical Map',
+  'Dispatch & Alerts',
+  'Impact & Actions',
+  'History & Analytics',
+]
 
 function App() {
   const [activeTab, setActiveTab] = useState('Command Overview')
@@ -23,11 +72,57 @@ function App() {
   const [timestep, setTimestep] = useState(8)
   const [simStatus, setSimStatus] = useState('Paused')
 
-  const riskMatrix = useMemo(() => buildRiskMatrix(), [])
-  const simData = useMemo(
-    () => simulateGridAtTimestep(timestep, riskMatrix),
-    [timestep, riskMatrix]
+  const [dataMode, setDataMode] = useState('demo')
+  const [liveSimStatus, setLiveSimStatus] = useState(null)
+  const [liveGrid, setLiveGrid] = useState(null)
+  const [liveAiExposure, setLiveAiExposure] = useState(null)
+  const [liveBackendImpact, setLiveBackendImpact] = useState(null)
+  const [liveAiImpact, setLiveAiImpact] = useState(null)
+  const [impactLoading, setImpactLoading] = useState(false)
+  const [impactError, setImpactError] = useState(null)
+  const impactPendingRef = useRef(false)
+  const [liveAlerts, setLiveAlerts] = useState([])
+  const [alertsLoading, setAlertsLoading] = useState(false)
+  const [alertsError, setAlertsError] = useState(null)
+  const [ackPendingId, setAckPendingId] = useState(null)
+  const [evaluatingAlerts, setEvaluatingAlerts] = useState(false)
+  const [liveRecommendations, setLiveRecommendations] = useState([])
+  const [recsLoading, setRecsLoading] = useState(false)
+  const [recsError, setRecsError] = useState(null)
+  const [recUpdatePendingId, setRecUpdatePendingId] = useState(null)
+  const [liveUnits, setLiveUnits] = useState([])
+  const [liveStations, setLiveStations] = useState([])
+  const [liveDispatchPlans, setLiveDispatchPlans] = useState([])
+  const [dispatchLoading, setDispatchLoading] = useState(false)
+  const [dispatchError, setDispatchError] = useState(null)
+  const [dispatchActionPending, setDispatchActionPending] = useState(false)
+  const [liveAllocationPlan, setLiveAllocationPlan] = useState(null)
+  const [liveMetrics, setLiveMetrics] = useState(null)
+  const [evaluations, setEvaluations] = useState([])
+  const [evalLoading, setEvalLoading] = useState(false)
+  const [evalError, setEvalError] = useState(null)
+  const [liveLoading, setLiveLoading] = useState(false)
+  const [liveError, setLiveError] = useState(null)
+  const [simActionPending, setSimActionPending] = useState(false)
+  const simActionPendingRef = useRef(false)
+
+  const demoRiskMatrix = useMemo(() => buildRiskMatrix(), [])
+  const demoSimData = useMemo(
+    () => simulateGridAtTimestep(timestep, demoRiskMatrix),
+    [timestep, demoRiskMatrix]
   )
+
+  const isLiveMode = dataMode === 'live' && Boolean(liveSimStatus) && Boolean(liveGrid)
+  const activeRiskMatrix = isLiveMode ? liveGrid.riskMatrix : demoRiskMatrix
+  const activeSimData = isLiveMode ? liveGrid : demoSimData
+  const activeTimestep = isLiveMode ? (liveSimStatus.current_step ?? 0) : timestep
+  const activeSimStatusLabel = isLiveMode
+    ? liveSimStatus.is_completed
+      ? 'Complete'
+      : liveSimStatus.is_running
+        ? 'Running'
+        : 'Paused'
+    : simStatus
 
   const runHealthCheck = useCallback(async () => {
     if (healthAbortRef.current) {
@@ -82,7 +177,128 @@ function App() {
     }
   }, [runHealthCheck])
 
+  const refreshLiveOperationalData = useCallback(async (simId) => {
+    setAlertsLoading(true)
+    setRecsLoading(true)
+    setDispatchLoading(true)
+    setAlertsError(null)
+    setRecsError(null)
+    setDispatchError(null)
+
+    const [alertsResult, recsResult, unitsResult, stationsResult, dispatchResult, metricsResult] =
+      await Promise.allSettled([
+        getSimulationAlerts(simId),
+        getSimulationRecommendations(simId),
+        getSimulationUnits(simId),
+        getSimulationStations(simId),
+        getSimulationDispatch(simId),
+        getSimulationMetrics(simId),
+      ])
+
+    if (alertsResult.status === 'fulfilled') {
+      setLiveAlerts(adaptBackendAlerts(alertsResult.value))
+    } else {
+      setAlertsError(alertsResult.reason?.message || 'Failed to load alerts')
+    }
+    setAlertsLoading(false)
+
+    if (recsResult.status === 'fulfilled') {
+      setLiveRecommendations(adaptBackendRecommendations(recsResult.value))
+    } else {
+      setRecsError(recsResult.reason?.message || 'Failed to load recommendations')
+    }
+    setRecsLoading(false)
+
+    if (unitsResult.status === 'fulfilled') {
+      setLiveUnits(adaptBackendUnits(unitsResult.value))
+    }
+    if (stationsResult.status === 'fulfilled') {
+      setLiveStations(adaptBackendStations(stationsResult.value))
+    }
+    if (dispatchResult.status === 'fulfilled') {
+      setLiveDispatchPlans(adaptBackendDispatchPlans(dispatchResult.value))
+    } else {
+      setDispatchError(dispatchResult.reason?.message || 'Failed to load dispatch plans')
+    }
+    setDispatchLoading(false)
+
+    if (metricsResult.status === 'fulfilled') {
+      setLiveMetrics(metricsResult.value)
+    }
+  }, [])
+
+  const refreshEvaluations = useCallback(async () => {
+    setEvalLoading(true)
+    setEvalError(null)
+    try {
+      const evalRes = await listEvaluations({ limit: 20 })
+      if (Array.isArray(evalRes?.data)) {
+        setEvaluations(evalRes.data)
+      }
+    } catch (err) {
+      setEvalError(err?.message || 'Failed to load evaluations')
+    } finally {
+      setEvalLoading(false)
+    }
+  }, [])
+
+  const handleStartLiveSim = useCallback(async () => {
+    if (simActionPendingRef.current) return
+    simActionPendingRef.current = true
+    setSimActionPending(true)
+    setLiveLoading(true)
+    setLiveError(null)
+
+    try {
+      const simId = `SIM-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`
+      const created = await createSimulation({ simulation_id: simId })
+      const gridRes = await getSimulationGrid(simId)
+      const adapted = adaptGridSnapshot(gridRes)
+      const mergedMetrics = adaptFireMetrics(
+        created.fire_metrics,
+        adapted.state,
+        adapted.spreadProb,
+        adapted.containmentMask
+      )
+      setLiveGrid({ ...adapted, metrics: mergedMetrics })
+      setLiveSimStatus(created)
+      setLiveAiExposure(adaptAiExposureAssessments(null, created.current_step ?? 0))
+      setLiveAiImpact(adaptAiRegionalImpact(null, created.current_step ?? 0))
+      setLiveBackendImpact(null)
+      setImpactError(null)
+      setLiveAlerts([])
+      setLiveRecommendations([])
+      setLiveUnits([])
+      setLiveStations([])
+      setLiveDispatchPlans([])
+      setLiveAllocationPlan(null)
+      setLiveMetrics(null)
+      setDataMode('live')
+
+      try {
+        const impactRes = await getSimulationImpact(simId)
+        setLiveBackendImpact(adaptBackendImpactAssessment(impactRes))
+      } catch (impactErr) {
+        setImpactError(impactErr?.message || 'Failed to fetch initial regional impact')
+      }
+      await refreshLiveOperationalData(simId)
+      await refreshEvaluations()
+    } catch (err) {
+      setLiveError(err?.message || 'Failed to create live backend simulation')
+    } finally {
+      setLiveLoading(false)
+      simActionPendingRef.current = false
+      setSimActionPending(false)
+    }
+  }, [refreshLiveOperationalData, refreshEvaluations])
+
+  const handleSwitchToDemo = useCallback(() => {
+    setDataMode('demo')
+    setLiveError(null)
+  }, [])
+
   useEffect(() => {
+    if (isLiveMode) return
     if (simStatus !== 'Running') return
     const timer = setTimeout(() => {
       if (timestep >= 24) {
@@ -92,28 +308,333 @@ function App() {
       }
     }, timestep >= 24 ? 0 : 950)
     return () => clearTimeout(timer)
-  }, [simStatus, timestep])
+  }, [isLiveMode, simStatus, timestep])
 
-  const handleTogglePlay = () => {
-    if (simStatus === 'Running') {
-      setSimStatus('Paused')
-    } else {
-      if (timestep >= 24) setTimestep(0)
-      setSimStatus('Running')
+  const executeLiveStep = useCallback(async (simId, wasRunning) => {
+    if (simActionPendingRef.current) return
+    simActionPendingRef.current = true
+    setSimActionPending(true)
+    setLiveError(null)
+
+    try {
+      const stepRes = await stepSimulation(simId, {
+        auto_respond: true,
+        allow_auto_start: !wasRunning,
+      })
+      if (!wasRunning && !stepRes.is_completed) {
+        await pauseSimulation(simId)
+      }
+      setLiveGrid((prev) => (prev ? applyChangedCells(prev, stepRes) : prev))
+      setLiveAiExposure(adaptAiExposureAssessments(stepRes.ai_assessments, stepRes.current_step ?? 0))
+      setLiveAiImpact(adaptAiRegionalImpact(stepRes.ai_assessments, stepRes.current_step ?? 0))
+      setLiveSimStatus((prev) =>
+        prev
+          ? {
+              ...prev,
+              current_step: stepRes.current_step,
+              elapsed_minutes: stepRes.elapsed_minutes,
+              is_running: wasRunning ? Boolean(stepRes.is_running) : false,
+              is_completed: Boolean(stepRes.is_completed),
+              status: stepRes.is_completed
+                ? 'completed'
+                : wasRunning && stepRes.is_running
+                  ? 'running'
+                  : 'paused',
+              fire_metrics: stepRes.fire_metrics,
+            }
+          : prev
+      )
+      await refreshLiveOperationalData(simId)
+    } catch (err) {
+      setLiveError(
+        err?.status === 404
+          ? 'Simulation session not found on backend (404). Create a new live simulation or switch to Demo Mode.'
+          : err?.message || 'Failed to advance simulation step'
+      )
+      setLiveSimStatus((prev) =>
+        prev ? { ...prev, is_running: false, status: 'paused' } : prev
+      )
+    } finally {
+      simActionPendingRef.current = false
+      setSimActionPending(false)
+    }
+  }, [refreshLiveOperationalData])
+
+  useEffect(() => {
+    if (!isLiveMode || !liveSimStatus?.is_running || liveSimStatus?.is_completed) return
+    const timer = setTimeout(() => {
+      executeLiveStep(liveSimStatus.simulation_id, true)
+    }, 1200)
+    return () => clearTimeout(timer)
+  }, [isLiveMode, liveSimStatus, executeLiveStep])
+
+  const handleTogglePlay = async () => {
+    if (!isLiveMode) {
+      if (simStatus === 'Running') {
+        setSimStatus('Paused')
+      } else {
+        if (timestep >= 24) setTimestep(0)
+        setSimStatus('Running')
+      }
+      return
+    }
+
+    if (simActionPendingRef.current || liveSimStatus.is_completed) return
+    simActionPendingRef.current = true
+    setSimActionPending(true)
+    setLiveError(null)
+    try {
+      const updated = liveSimStatus.is_running
+        ? await pauseSimulation(liveSimStatus.simulation_id)
+        : await startSimulation(liveSimStatus.simulation_id)
+      setLiveSimStatus(updated)
+    } catch (err) {
+      setLiveError(
+        err?.status === 404
+          ? 'Simulation session not found on backend (404). Create a new live simulation or switch to Demo Mode.'
+          : err?.message || 'Failed to update simulation state'
+      )
+    } finally {
+      simActionPendingRef.current = false
+      setSimActionPending(false)
     }
   }
 
-  const handleStepForward = () => {
-    setSimStatus('Paused')
-    setTimestep((prev) => Math.min(24, prev + 1))
+  const handleStepForward = async () => {
+    if (!isLiveMode) {
+      setSimStatus('Paused')
+      setTimestep((prev) => Math.min(24, prev + 1))
+      return
+    }
+    if (liveSimStatus.is_completed) return
+    await executeLiveStep(liveSimStatus.simulation_id, Boolean(liveSimStatus.is_running))
   }
 
-  const handleResetSim = () => {
-    setSimStatus('Paused')
-    setTimestep(0)
+  const handleResetSim = async () => {
+    if (!isLiveMode) {
+      setSimStatus('Paused')
+      setTimestep(0)
+      return
+    }
+    if (simActionPendingRef.current) return
+    simActionPendingRef.current = true
+    setSimActionPending(true)
+    setLiveError(null)
+    try {
+      const resetStatus = await resetSimulation(liveSimStatus.simulation_id)
+      const gridRes = await getSimulationGrid(liveSimStatus.simulation_id)
+      const adapted = adaptGridSnapshot(gridRes)
+      const mergedMetrics = adaptFireMetrics(
+        resetStatus.fire_metrics,
+        adapted.state,
+        adapted.spreadProb,
+        adapted.containmentMask
+      )
+      setLiveGrid({ ...adapted, metrics: mergedMetrics })
+      setLiveSimStatus(resetStatus)
+      setLiveAiExposure(adaptAiExposureAssessments(null, resetStatus.current_step ?? 0))
+      setLiveAiImpact(adaptAiRegionalImpact(null, resetStatus.current_step ?? 0))
+      setLiveBackendImpact(null)
+      setImpactError(null)
+      setLiveAlerts([])
+      setLiveRecommendations([])
+      setLiveUnits([])
+      setLiveStations([])
+      setLiveDispatchPlans([])
+      setLiveAllocationPlan(null)
+      setLiveMetrics(null)
+
+      try {
+        const impactRes = await getSimulationImpact(liveSimStatus.simulation_id)
+        setLiveBackendImpact(adaptBackendImpactAssessment(impactRes))
+      } catch (impactErr) {
+        setImpactError(impactErr?.message || 'Failed to refresh regional impact after reset')
+      }
+      await refreshLiveOperationalData(liveSimStatus.simulation_id)
+    } catch (err) {
+      setLiveError(
+        err?.status === 404
+          ? 'Simulation session not found on backend (404). Create a new live simulation or switch to Demo Mode.'
+          : err?.message || 'Failed to reset simulation'
+      )
+    } finally {
+      simActionPendingRef.current = false
+      setSimActionPending(false)
+    }
   }
+
+  const handleReassessImpact = useCallback(async () => {
+    if (!isLiveMode || !liveSimStatus?.simulation_id || impactPendingRef.current) return
+    impactPendingRef.current = true
+    setImpactLoading(true)
+    setImpactError(null)
+    try {
+      const impactRes = await assessSimulationImpact(liveSimStatus.simulation_id)
+      setLiveBackendImpact(adaptBackendImpactAssessment(impactRes))
+      await refreshLiveOperationalData(liveSimStatus.simulation_id)
+    } catch (err) {
+      setImpactError(err?.message || 'Failed to run regional impact assessment')
+    } finally {
+      setImpactLoading(false)
+      impactPendingRef.current = false
+    }
+  }, [isLiveMode, liveSimStatus, refreshLiveOperationalData])
+
+  const handleCreateDispatchPlan = useCallback(
+    async ({ personnel_required, incident_severity }) => {
+      if (!isLiveMode || !liveSimStatus?.simulation_id || dispatchActionPending) return
+      setDispatchActionPending(true)
+      setDispatchError(null)
+      try {
+        const res = await createSimulationDispatch(liveSimStatus.simulation_id, {
+          incident_id: `INC-${liveSimStatus.simulation_id}`,
+          incident_row: 30,
+          incident_col: 24,
+          personnel_required,
+          incident_severity,
+        })
+        const created = adaptBackendDispatchPlan(res?.data || res)
+        if (created) {
+          setLiveDispatchPlans((prev) => [created, ...prev])
+        }
+      } catch (err) {
+        setDispatchError(err?.message || 'Failed to create dispatch plan')
+      } finally {
+        setDispatchActionPending(false)
+      }
+    },
+    [isLiveMode, liveSimStatus, dispatchActionPending]
+  )
+
+  const handleApproveDispatchPlan = useCallback(
+    async (dispatchId, decision) => {
+      if (!isLiveMode || !liveSimStatus?.simulation_id || dispatchActionPending) return
+      setDispatchActionPending(true)
+      setDispatchError(null)
+      try {
+        const res = await approveSimulationDispatch(liveSimStatus.simulation_id, dispatchId, {
+          approved_by: 'authorized_operator',
+          decision,
+        })
+        const updated = adaptBackendDispatchPlan(res?.data || res)
+        if (updated) {
+          setLiveDispatchPlans((prev) =>
+            prev.map((p) => (p.dispatch_id === updated.dispatch_id ? updated : p))
+          )
+        }
+        await refreshLiveOperationalData(liveSimStatus.simulation_id)
+      } catch (err) {
+        setDispatchError(err?.message || 'Failed to update dispatch approval')
+      } finally {
+        setDispatchActionPending(false)
+      }
+    },
+    [isLiveMode, liveSimStatus, dispatchActionPending, refreshLiveOperationalData]
+  )
+
+  const handleAllocateResources = useCallback(
+    async (strategy = 'optimised') => {
+      if (!isLiveMode || !liveSimStatus?.simulation_id || dispatchActionPending) return
+      setDispatchActionPending(true)
+      setDispatchError(null)
+      try {
+        const res = await allocateSimulationResources(liveSimStatus.simulation_id, { strategy })
+        setLiveAllocationPlan({ ...(res?.data || res), strategy })
+        await refreshLiveOperationalData(liveSimStatus.simulation_id)
+      } catch (err) {
+        setDispatchError(err?.message || 'Failed to allocate resources')
+      } finally {
+        setDispatchActionPending(false)
+      }
+    },
+    [isLiveMode, liveSimStatus, dispatchActionPending, refreshLiveOperationalData]
+  )
+
+  const handleRunEvaluation = useCallback(
+    async (params = { steps: 24, seed: 42 }) => {
+      if (evalLoading) return
+      setEvalLoading(true)
+      setEvalError(null)
+      try {
+        const res = await runEvaluation(params)
+        if (res?.data) {
+          setEvaluations((prev) => [res.data, ...prev])
+        }
+      } catch (err) {
+        setEvalError(err?.message || 'Failed to run evaluation')
+      } finally {
+        setEvalLoading(false)
+      }
+    },
+    [evalLoading]
+  )
+
+  const handleEvaluateAlerts = useCallback(async () => {
+    if (!isLiveMode || !liveSimStatus?.simulation_id || evaluatingAlerts) return
+    setEvaluatingAlerts(true)
+    setAlertsError(null)
+    try {
+      await evaluateSimulationAlerts(liveSimStatus.simulation_id)
+      const alertsRes = await getSimulationAlerts(liveSimStatus.simulation_id)
+      setLiveAlerts(adaptBackendAlerts(alertsRes))
+    } catch (err) {
+      setAlertsError(err?.message || 'Failed to evaluate alerts')
+    } finally {
+      setEvaluatingAlerts(false)
+    }
+  }, [isLiveMode, liveSimStatus, evaluatingAlerts])
+
+  const handleAcknowledgeAlert = useCallback(
+    async (alertId) => {
+      if (!isLiveMode || !liveSimStatus?.simulation_id || ackPendingId) return
+      setAckPendingId(alertId)
+      setAlertsError(null)
+      try {
+        const res = await acknowledgeAlert(liveSimStatus.simulation_id, alertId, {
+          acknowledged_by: 'incident_commander',
+        })
+        const updated = adaptBackendAlert(res?.data || res)
+        if (updated) {
+          setLiveAlerts((prev) =>
+            prev.map((a) => (a.alert_id === updated.alert_id ? updated : a))
+          )
+        }
+      } catch (err) {
+        setAlertsError(err?.message || 'Failed to acknowledge alert')
+      } finally {
+        setAckPendingId(null)
+      }
+    },
+    [isLiveMode, liveSimStatus, ackPendingId]
+  )
+
+  const handleUpdateRecommendationStatus = useCallback(
+    async (actionId, status) => {
+      if (!isLiveMode || !liveSimStatus?.simulation_id || recUpdatePendingId) return
+      setRecUpdatePendingId(actionId)
+      setRecsError(null)
+      try {
+        const res = await updateRecommendationStatus(liveSimStatus.simulation_id, actionId, {
+          status,
+          updated_by: 'authorized_operator',
+        })
+        const updated = adaptBackendRecommendation(res?.data || res)
+        if (updated) {
+          setLiveRecommendations((prev) =>
+            prev.map((r) => (r.recommendation_id === updated.recommendation_id ? updated : r))
+          )
+        }
+      } catch (err) {
+        setRecsError(err?.message || 'Failed to update recommendation status')
+      } finally {
+        setRecUpdatePendingId(null)
+      }
+    },
+    [isLiveMode, liveSimStatus, recUpdatePendingId]
+  )
 
   const handleSetTimestep = (step) => {
+    if (isLiveMode) return
     setSimStatus('Paused')
     setTimestep(step)
   }
@@ -122,9 +643,11 @@ function App() {
     ? 'Network offline · Demo mode'
     : healthStatus === 'checking'
       ? 'Checking backend… · Demo mode'
-      : healthStatus === 'online'
-        ? 'Backend connected · Illustrative simulation'
-        : 'Demonstration data · Backend offline'
+      : isLiveMode
+        ? `Live backend · Synthetic demo (${liveSimStatus.simulation_id})`
+        : healthStatus === 'online'
+          ? 'Backend connected · Illustrative simulation'
+          : 'Demonstration data · Backend offline'
 
   return (
     <div className="fl-shell">
@@ -160,11 +683,32 @@ function App() {
         </div>
 
         <div className="fl-header-right">
-          <span className="coord">T+{String(timestep).padStart(2, '0')} · {simStatus}</span>
+          <span className="coord">
+            T+{String(activeTimestep).padStart(2, '0')} · {activeSimStatusLabel}
+          </span>
           <span className="fl-status-sep">|</span>
           <div className="fl-provenance" title={healthError || undefined}>
             <span className={`fl-dot ${healthStatus === 'online' && networkOnline ? 'online' : ''}`} />
             <span>{provenanceLabel}</span>
+            {healthStatus === 'online' && networkOnline && !isLiveMode && (
+              <button
+                type="button"
+                className="fl-retry-btn"
+                onClick={handleStartLiveSim}
+                disabled={liveLoading || simActionPending}
+              >
+                {liveLoading ? 'Connecting…' : 'Connect Live Sim'}
+              </button>
+            )}
+            {isLiveMode && (
+              <button
+                type="button"
+                className="fl-retry-btn"
+                onClick={handleSwitchToDemo}
+              >
+                Use Demo Mode
+              </button>
+            )}
             {healthStatus === 'offline' && networkOnline && (
               <button
                 type="button"
@@ -183,10 +727,17 @@ function App() {
         <ErrorBoundary key={activeTab}>
           {activeTab === 'Command Overview' && (
             <CommandOverview
-              riskMatrix={riskMatrix}
-              simData={simData}
-              timestep={timestep}
-              simStatus={simStatus}
+              riskMatrix={activeRiskMatrix}
+              simData={activeSimData}
+              timestep={activeTimestep}
+              simStatus={activeSimStatusLabel}
+              isLiveMode={isLiveMode}
+              liveMeta={liveGrid?.meta || null}
+              liveSimStatus={liveSimStatus}
+              liveError={liveError}
+              simActionPending={simActionPending}
+              onStartLiveSim={handleStartLiveSim}
+              onSwitchToDemo={handleSwitchToDemo}
               onTogglePlay={handleTogglePlay}
               onStepForward={handleStepForward}
               onResetSim={handleResetSim}
@@ -197,10 +748,16 @@ function App() {
 
           {activeTab === 'Tactical Map' && (
             <TacticalMapView
-              riskMatrix={riskMatrix}
-              simData={simData}
-              timestep={timestep}
-              simStatus={simStatus}
+              riskMatrix={activeRiskMatrix}
+              simData={activeSimData}
+              timestep={activeTimestep}
+              simStatus={activeSimStatusLabel}
+              isLiveMode={isLiveMode}
+              liveMeta={liveGrid?.meta || null}
+              liveError={liveError}
+              simActionPending={simActionPending}
+              liveUnits={liveUnits}
+              liveStations={liveStations}
               onTogglePlay={handleTogglePlay}
               onStepForward={handleStepForward}
               onResetSim={handleResetSim}
@@ -208,7 +765,68 @@ function App() {
             />
           )}
 
-          {activeTab === 'History & Analytics' && <HistoryAnalyticsView />}
+          {activeTab === 'Dispatch & Alerts' && (
+            <DispatchAlertsView
+              riskMatrix={activeRiskMatrix}
+              simData={activeSimData}
+              backendConnected={healthStatus === 'online' && networkOnline}
+              isLiveMode={isLiveMode}
+              liveMeta={liveGrid?.meta || null}
+              liveStep={activeTimestep}
+              liveAiExposure={liveAiExposure}
+              liveAlerts={liveAlerts}
+              alertsLoading={alertsLoading}
+              alertsError={alertsError}
+              ackPendingId={ackPendingId}
+              onAcknowledgeAlert={handleAcknowledgeAlert}
+              onEvaluateAlerts={handleEvaluateAlerts}
+              evaluatingAlerts={evaluatingAlerts}
+              liveUnits={liveUnits}
+              liveStations={liveStations}
+              liveDispatchPlans={liveDispatchPlans}
+              dispatchLoading={dispatchLoading}
+              dispatchError={dispatchError}
+              dispatchActionPending={dispatchActionPending}
+              liveAllocationPlan={liveAllocationPlan}
+              onCreateDispatchPlan={handleCreateDispatchPlan}
+              onApproveDispatchPlan={handleApproveDispatchPlan}
+              onAllocateResources={handleAllocateResources}
+            />
+          )}
+
+          {activeTab === 'Impact & Actions' && (
+            <ImpactRecommendationsView
+              riskMatrix={activeRiskMatrix}
+              simData={activeSimData}
+              backendConnected={healthStatus === 'online' && networkOnline}
+              isLiveMode={isLiveMode}
+              liveMeta={liveGrid?.meta || null}
+              liveStep={activeTimestep}
+              liveBackendImpact={liveBackendImpact}
+              liveAiImpact={liveAiImpact}
+              impactLoading={impactLoading}
+              impactError={impactError}
+              onReassessImpact={handleReassessImpact}
+              liveRecommendations={liveRecommendations}
+              recsLoading={recsLoading}
+              recsError={recsError}
+              recUpdatePendingId={recUpdatePendingId}
+              onUpdateRecommendationStatus={handleUpdateRecommendationStatus}
+            />
+          )}
+
+          {activeTab === 'History & Analytics' && (
+            <HistoryAnalyticsView
+              isLiveMode={isLiveMode}
+              backendConnected={healthStatus === 'online' && networkOnline}
+              liveMetrics={liveMetrics}
+              evaluations={evaluations}
+              evalLoading={evalLoading}
+              evalError={evalError}
+              onRunEvaluation={handleRunEvaluation}
+              onRefreshEvaluations={refreshEvaluations}
+            />
+          )}
         </ErrorBoundary>
       </main>
     </div>
