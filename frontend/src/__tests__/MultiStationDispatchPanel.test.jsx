@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import MultiStationDispatchPanel from '../components/dispatch/MultiStationDispatchPanel'
 
 describe('MultiStationDispatchPanel (Live Mode)', () => {
-  it('renders stations, creates dispatch plan, and requires confirmation before approve or reject', async () => {
+  it('renders stations, uses suggested coordinates, creates dispatch plan, and requires confirmation before approve or reject', async () => {
     const user = userEvent.setup()
     const onCreate = vi.fn()
     const onApprove = vi.fn()
@@ -12,6 +12,9 @@ describe('MultiStationDispatchPanel (Live Mode)', () => {
     render(
       <MultiStationDispatchPanel
         isDemonstration={false}
+        defaultIncidentRow={22}
+        defaultIncidentCol={31}
+        coordinateSource="selected alert ALT-1"
         stations={[
           {
             station_id: 'STN-NORTH',
@@ -50,11 +53,14 @@ describe('MultiStationDispatchPanel (Live Mode)', () => {
     expect(screen.getByText('North Base')).toBeInTheDocument()
     expect(screen.getByText('12 / 16')).toBeInTheDocument()
     expect(screen.getByText('Assigned units: FF-01')).toBeInTheDocument()
+    expect(screen.getByText(/selected alert ALT-1/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Create Dispatch Plan' }))
     expect(onCreate).toHaveBeenCalledWith({
       personnel_required: 12,
       incident_severity: 'HIGH',
+      incident_row: 22,
+      incident_col: 31,
     })
 
     // First click opens confirmation; does not call onApprove yet
@@ -63,6 +69,62 @@ describe('MultiStationDispatchPanel (Live Mode)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Confirm Approve' }))
     expect(onApprove).toHaveBeenCalledWith('DSP-100', 'approve')
+  })
+
+  it('rejects missing, out-of-bounds, and invalid dispatch coordinates and personnel without substituting defaults', async () => {
+    const user = userEvent.setup()
+    const onCreate = vi.fn()
+
+    render(
+      <MultiStationDispatchPanel
+        isDemonstration={false}
+        stations={[]}
+        dispatchPlans={[]}
+        onCreateDispatchPlan={onCreate}
+      />
+    )
+
+    // Missing coordinates
+    await user.click(screen.getByRole('button', { name: 'Create Dispatch Plan' }))
+    expect(onCreate).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Incident row and column are required (0–63).'
+    )
+
+    const rowInput = screen.getByLabelText('Incident row')
+    const colInput = screen.getByLabelText('Incident col')
+    const personnelInput = screen.getByLabelText('Personnel required')
+
+    // Out-of-bounds coordinates
+    await user.type(rowInput, '64')
+    await user.type(colInput, '10')
+    await user.click(screen.getByRole('button', { name: 'Create Dispatch Plan' }))
+    expect(onCreate).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Incident coordinates must be integers between 0 and 63.'
+    )
+
+    // Invalid personnel
+    await user.clear(rowInput)
+    await user.type(rowInput, '15')
+    await user.clear(personnelInput)
+    await user.type(personnelInput, '0')
+    await user.click(screen.getByRole('button', { name: 'Create Dispatch Plan' }))
+    expect(onCreate).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Personnel required must be an integer between 1 and 500.'
+    )
+
+    // Valid values submit cleanly
+    await user.clear(personnelInput)
+    await user.type(personnelInput, '8')
+    await user.click(screen.getByRole('button', { name: 'Create Dispatch Plan' }))
+    expect(onCreate).toHaveBeenCalledWith({
+      personnel_required: 8,
+      incident_severity: 'HIGH',
+      incident_row: 15,
+      incident_col: 10,
+    })
   })
 
   it('renders loading, empty, and error states cleanly', () => {

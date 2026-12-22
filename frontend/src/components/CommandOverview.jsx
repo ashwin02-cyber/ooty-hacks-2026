@@ -23,6 +23,8 @@ export default function CommandOverview({
   isLiveMode = false,
   liveMeta = null,
   liveSimStatus = null,
+  liveUnits = [],
+  liveBackendImpact = null,
   liveError = null,
   simActionPending = false,
   onStartLiveSim,
@@ -44,14 +46,41 @@ export default function CommandOverview({
     burnedCells: 0,
     containedCells: 0,
     predictedCells: 0,
+    burnedAreaHectares: 0,
+    activeAreaHectares: 0,
     areaHectares: 0,
     containmentPct: 0,
   }
-  const sectors = Array.isArray(DEMO_FIRE_ZONES) ? DEMO_FIRE_ZONES : []
-  const units = Array.isArray(DEMO_RESPONSE_UNITS) ? DEMO_RESPONSE_UNITS : []
+  const burnedOnlyHa =
+    typeof metrics.burnedAreaHectares === 'number'
+      ? metrics.burnedAreaHectares
+      : metrics.burnedCells
+  const activeOnlyHa =
+    typeof metrics.activeAreaHectares === 'number'
+      ? metrics.activeAreaHectares
+      : metrics.activeCells
 
-  const deployedCount = units.filter((u) => u.status !== 'STAGING').length
-  const totalPersonnel = units.reduce((acc, u) => acc + u.crew, 0)
+  const sampleCell = isLiveMode ? simData?.cellDetails?.[0] : null
+  const liveWeatherLabel =
+    sampleCell &&
+    typeof sampleCell.wind_speed === 'number' &&
+    Number.isFinite(sampleCell.wind_speed) &&
+    typeof sampleCell.wind_direction_degrees === 'number' &&
+    Number.isFinite(sampleCell.wind_direction_degrees)
+      ? `Backend wind: ${sampleCell.wind_speed} m/s @ ${sampleCell.wind_direction_degrees}° (cell 0,0)`
+      : 'Weather unavailable'
+
+  const demoSectors = Array.isArray(DEMO_FIRE_ZONES) ? DEMO_FIRE_ZONES : []
+  const demoUnits = Array.isArray(DEMO_RESPONSE_UNITS) ? DEMO_RESPONSE_UNITS : []
+  const liveZones = Array.isArray(liveBackendImpact?.all_regions)
+    ? liveBackendImpact.all_regions
+    : []
+  const activeLiveUnits = Array.isArray(liveUnits) ? liveUnits : []
+
+  const deployedCount = isLiveMode
+    ? activeLiveUnits.filter((u) => u.status === 'deployed').length
+    : demoUnits.filter((u) => u.status !== 'STAGING').length
+  const totalPersonnel = demoUnits.reduce((acc, u) => acc + u.crew, 0)
 
   const handleSelectSector = (zone) => {
     setSelectedSectorId(zone.id)
@@ -182,7 +211,7 @@ export default function CommandOverview({
           )}
           <dl className="incident-meta-grid">
             <dt>Weather</dt>
-            <dd>{isLiveMode ? 'Backend synthetic env (9.5 m/s @ 80°)' : '31 km/h ENE · RH 26% (Demo)'}</dd>
+            <dd>{isLiveMode ? liveWeatherLabel : '31 km/h ENE · RH 26% (Demo)'}</dd>
             <dt>Grid</dt>
             <dd>64 × 64 cells · 100 m resolution</dd>
             <dt>Data source</dt>
@@ -202,7 +231,9 @@ export default function CommandOverview({
           </div>
 
           <div className="situation-lead">
-            <span className="situation-area">{metrics.areaHectares} ha affected</span>
+            <span className="situation-area">
+              {metrics.areaHectares} ha (burned + active burning)
+            </span>
             <span
               className="situation-contain"
               title="Containment = contained cells / (contained + active fire front cells)"
@@ -220,19 +251,19 @@ export default function CommandOverview({
 
           <div className="situation-kv">
             <div>
-              <span className="situation-kv-label">Active fire</span>
+              <span className="situation-kv-label">Active burning</span>
               <span className="situation-kv-val" style={{ color: '#c4372d' }}>
-                {metrics.activeCells} cells · {metrics.activeCells} ha
+                {metrics.activeCells} cells · {activeOnlyHa} ha
               </span>
             </div>
             <div>
-              <span className="situation-kv-label">Burned area</span>
-              <span className="situation-kv-val">{metrics.burnedCells} ha</span>
+              <span className="situation-kv-label">Burned only</span>
+              <span className="situation-kv-val">{burnedOnlyHa} ha</span>
             </div>
             <div>
               <span className="situation-kv-label">Predicted spread</span>
               <span className="situation-kv-val" style={{ color: '#b86e18' }}>
-                +{metrics.predictedCells} ha
+                +{metrics.predictedCells} cells
               </span>
             </div>
           </div>
@@ -242,52 +273,98 @@ export default function CommandOverview({
         <section className="sheet-section">
           <div className="sheet-section-head">
             <h2>Sector assessment</h2>
-            <span>Static T+24 demo ref · Click row to focus</span>
+            <span>
+              {isLiveMode
+                ? 'Backend regional impact zones'
+                : 'Demo reference · Click row to focus'}
+            </span>
           </div>
 
-          <table className="ops-table">
-            <thead>
-              <tr>
-                <th>Sector</th>
-                <th>Spread</th>
-                <th>Area</th>
-                <th style={{ textAlign: 'right' }}>Containment</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sectors.map((zone) => {
-                const riskColor =
-                  zone.risk === 'Critical'
-                    ? '#c4372d'
-                    : zone.risk === 'High'
-                      ? '#b86e18'
-                      : zone.risk === 'Moderate'
-                        ? '#7b6f2b'
-                        : '#27734f'
-                return (
-                  <tr
-                    key={zone.id}
-                    className={`clickable ${selectedSectorId === zone.id ? 'selected' : ''}`}
-                    onClick={() => handleSelectSector(zone)}
-                  >
-                    <td className="cell-title">{zone.name}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{zone.spreadRate}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{zone.areaHa} ha</td>
-                    <td style={{ textAlign: 'right', color: riskColor, fontWeight: 600, whiteSpace: 'nowrap' }}>
-                      {zone.containment}%
+          {isLiveMode ? (
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>Region</th>
+                  <th>Status</th>
+                  <th>Burning / Burned</th>
+                  <th style={{ textAlign: 'right' }}>Threatened</th>
+                </tr>
+              </thead>
+              <tbody>
+                {liveZones.map((zone) => (
+                  <tr key={zone.region_id}>
+                    <td className="cell-title">
+                      {zone.name}{' '}
+                      <span className="coord fl-muted-inline">({zone.region_id})</span>
+                      {zone.is_demo_metadata && (
+                        <div className="fl-muted-inline">Unverified demo metadata</div>
+                      )}
+                    </td>
+                    <td className="coord" style={{ whiteSpace: 'nowrap' }}>
+                      {zone.classification}
+                    </td>
+                    <td className="coord" style={{ whiteSpace: 'nowrap' }}>
+                      {zone.burning_cells} / {zone.burned_cells}
+                    </td>
+                    <td className="coord" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      {zone.predicted_threat_cells}
                     </td>
                   </tr>
-                )
-              })}
-              {sectors.length === 0 && (
+                ))}
+                {liveZones.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="empty-state-note">
+                      No live regional zone assessment available.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          ) : (
+            <table className="ops-table">
+              <thead>
                 <tr>
-                  <td colSpan={4} className="empty-state-note">
-                    No active sector data available.
-                  </td>
+                  <th>Sector</th>
+                  <th>Spread</th>
+                  <th>Area</th>
+                  <th style={{ textAlign: 'right' }}>Containment</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {demoSectors.map((zone) => {
+                  const riskColor =
+                    zone.risk === 'Critical'
+                      ? '#c4372d'
+                      : zone.risk === 'High'
+                        ? '#b86e18'
+                        : zone.risk === 'Moderate'
+                          ? '#7b6f2b'
+                          : '#27734f'
+                  return (
+                    <tr
+                      key={zone.id}
+                      className={`clickable ${selectedSectorId === zone.id ? 'selected' : ''}`}
+                      onClick={() => handleSelectSector(zone)}
+                    >
+                      <td className="cell-title">{zone.name}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{zone.spreadRate}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{zone.areaHa} ha</td>
+                      <td style={{ textAlign: 'right', color: riskColor, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                        {zone.containment}%
+                      </td>
+                    </tr>
+                  )
+                })}
+                {demoSectors.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="empty-state-note">
+                      No active sector data available.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
         </section>
 
         {/* D. Resource Deployment */}
@@ -295,51 +372,93 @@ export default function CommandOverview({
           <div className="sheet-section-head">
             <h2>Resource deployment</h2>
             <span>
-              {deployedCount}/{units.length} active · {totalPersonnel} crew
+              {isLiveMode
+                ? `${deployedCount}/${activeLiveUnits.length} deployed (live)`
+                : `${deployedCount}/${demoUnits.length} active · ${totalPersonnel} crew (demo)`}
             </span>
           </div>
 
-          <table className="ops-table">
-            <thead>
-              <tr>
-                <th>Unit</th>
-                <th>Assignment</th>
-                <th>Status</th>
-                <th style={{ textAlign: 'right' }}>Sector</th>
-              </tr>
-            </thead>
-            <tbody>
-              {units.map((unit) => {
-                const statusColor =
-                  unit.status === 'AIRBORNE'
-                    ? '#b86e18'
-                    : unit.status === 'STAGING'
-                      ? '#6c7470'
-                      : '#27734f'
-                return (
-                  <tr key={unit.id}>
-                    <td className="cell-title" style={{ whiteSpace: 'nowrap' }}>{unit.callsign}</td>
-                    <td>{unit.task}</td>
-                    <td style={{ color: statusColor, fontWeight: 500, whiteSpace: 'nowrap' }}>
-                      {unit.status === 'AIRBORNE'
-                        ? 'Airborne'
-                        : unit.status === 'STAGING'
-                          ? 'Staging'
-                          : 'Deployed'}
-                    </td>
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{unit.sector}</td>
-                  </tr>
-                )
-              })}
-              {units.length === 0 && (
+          {isLiveMode ? (
+            <table className="ops-table">
+              <thead>
                 <tr>
-                  <td colSpan={4} className="empty-state-note">
-                    No response units currently assigned.
-                  </td>
+                  <th>Unit</th>
+                  <th>Assignment</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>Station</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {activeLiveUnits.map((unit) => (
+                  <tr key={unit.unit_id}>
+                    <td className="cell-title coord" style={{ whiteSpace: 'nowrap' }}>
+                      {unit.callsign} ({unit.unit_id})
+                    </td>
+                    <td className="coord">
+                      {unit.assignment
+                        ? `R${unit.assignment.target_row}:C${unit.assignment.target_col}`
+                        : 'Unassigned'}
+                    </td>
+                    <td className="coord" style={{ whiteSpace: 'nowrap' }}>
+                      {unit.status}
+                    </td>
+                    <td className="coord" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      {unit.station_id || 'Unassigned'}
+                    </td>
+                  </tr>
+                ))}
+                {activeLiveUnits.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="empty-state-note">
+                      No live response units registered for this simulation.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          ) : (
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>Unit</th>
+                  <th>Assignment</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>Sector</th>
+                </tr>
+              </thead>
+              <tbody>
+                {demoUnits.map((unit) => {
+                  const statusColor =
+                    unit.status === 'AIRBORNE'
+                      ? '#b86e18'
+                      : unit.status === 'STAGING'
+                        ? '#6c7470'
+                        : '#27734f'
+                  return (
+                    <tr key={unit.id}>
+                      <td className="cell-title" style={{ whiteSpace: 'nowrap' }}>{unit.callsign}</td>
+                      <td>{unit.task}</td>
+                      <td style={{ color: statusColor, fontWeight: 500, whiteSpace: 'nowrap' }}>
+                        {unit.status === 'AIRBORNE'
+                          ? 'Airborne'
+                          : unit.status === 'STAGING'
+                            ? 'Staging'
+                            : 'Deployed'}
+                      </td>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{unit.sector}</td>
+                    </tr>
+                  )
+                })}
+                {demoUnits.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="empty-state-note">
+                      No response units currently assigned.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
         </section>
       </aside>
     </div>

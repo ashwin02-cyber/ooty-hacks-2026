@@ -34,7 +34,7 @@ describe('ImpactRecommendationsView', () => {
     ).toBeInTheDocument()
 
     const recButtons = screen.getAllByRole('button', {
-      name: /Escalate 6 Reserve Personnel from Kotagiri Outpost/i,
+      name: /Escalate 6 Reserve Personnel from Mudumalai East Demo Outpost/i,
     })
     await user.click(recButtons[0])
 

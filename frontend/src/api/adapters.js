@@ -55,8 +55,20 @@ export function hasValidGeographicOrigin(metadata) {
 /**
  * Normalize backend `fire_metrics` into UI metrics without fabricating values.
  */
-export function adaptFireMetrics(fireMetrics, stateArray = null, spreadProbArray = null, containmentMask = null) {
+export function adaptFireMetrics(
+  fireMetrics,
+  stateArray = null,
+  spreadProbArray = null,
+  containmentMask = null,
+  cellSizeMeters = 100
+) {
   const m = fireMetrics || {}
+  const resolvedCellMeters =
+    typeof cellSizeMeters === 'number' && Number.isFinite(cellSizeMeters) && cellSizeMeters > 0
+      ? cellSizeMeters
+      : 100
+  const cellAreaHa = (resolvedCellMeters * resolvedCellMeters) / 10000
+
   let activeCells = typeof m.total_burning_cells === 'number' ? m.total_burning_cells : 0
   let burnedCells = typeof m.total_burned_cells === 'number' ? m.total_burned_cells : 0
   let containedCells = typeof m.suppressed_cells === 'number' ? m.suppressed_cells : 0
@@ -83,10 +95,13 @@ export function adaptFireMetrics(fireMetrics, stateArray = null, spreadProbArray
     predictedCells = p
   }
 
-  const areaHectares =
+  // Keep backend burned-only area strictly separate from active burning area.
+  const burnedAreaHectares =
     typeof m.total_burned_area_hectares === 'number'
-      ? Math.round((m.total_burned_area_hectares + activeCells) * 10) / 10
-      : activeCells + burnedCells
+      ? Math.round(m.total_burned_area_hectares * 100) / 100
+      : Math.round(burnedCells * cellAreaHa * 100) / 100
+  const activeAreaHectares = Math.round(activeCells * cellAreaHa * 100) / 100
+  const areaHectares = Math.round((burnedAreaHectares + activeAreaHectares) * 10) / 10
 
   const containmentDenominator = containedCells + activeCells
   const containmentPct =
@@ -99,7 +114,11 @@ export function adaptFireMetrics(fireMetrics, stateArray = null, spreadProbArray
     burnedCells,
     containedCells,
     predictedCells,
+    burnedAreaHectares,
+    activeAreaHectares,
     areaHectares,
+    cellSizeMeters: resolvedCellMeters,
+    cellAreaHa,
     containmentPct,
     containmentDenominator,
     containmentTimeMinutes: m.containment_time_minutes ?? null,
@@ -145,7 +164,13 @@ export function adaptGridSnapshot(gridResponse) {
     cellDetails[idx] = cell
   }
 
-  const metrics = adaptFireMetrics(null, state, spreadProb, containmentMask)
+  const metrics = adaptFireMetrics(
+    null,
+    state,
+    spreadProb,
+    containmentMask,
+    gridResponse.metadata?.cell_size_meters ?? 100
+  )
 
   return {
     state,
@@ -211,7 +236,8 @@ export function applyChangedCells(prevGrid, stepResponse) {
     stepResponse?.fire_metrics,
     nextState,
     prevGrid.spreadProb,
-    nextContainment
+    nextContainment,
+    prevGrid.meta?.metadata?.cell_size_meters ?? 100
   )
 
   return {

@@ -21,6 +21,29 @@ const IMPACT_MAP_LAYERS = {
   responseUnits: false,
 }
 
+function mapLiveZonesToOverlay(zones) {
+  if (!Array.isArray(zones)) return []
+  return zones
+    .filter(
+      (z) =>
+        z &&
+        typeof z.bounds?.row_start === 'number' &&
+        typeof z.bounds?.row_end === 'number' &&
+        typeof z.bounds?.col_start === 'number' &&
+        typeof z.bounds?.col_end === 'number'
+    )
+    .map((z) => ({
+      region_id: z.region_id,
+      region_name: z.name || z.region_id,
+      bounds: {
+        min_row: z.bounds.row_start,
+        max_row: z.bounds.row_end,
+        min_col: z.bounds.col_start,
+        max_col: z.bounds.col_end,
+      },
+    }))
+}
+
 export default function ImpactRecommendationsView({
   riskMatrix,
   simData,
@@ -41,7 +64,7 @@ export default function ImpactRecommendationsView({
 }) {
   const activeRecommendations = isLiveMode ? liveRecommendations : DEMO_RECOMMENDATIONS
   const [selectedRecId, setSelectedRecId] = useState(
-    DEMO_RECOMMENDATIONS[0]?.recommendation_id || null
+    isLiveMode ? null : DEMO_RECOMMENDATIONS[0]?.recommendation_id || null
   )
   const [focusTarget, setFocusTarget] = useState(null)
   const [showActual, setShowActual] = useState(true)
@@ -58,14 +81,26 @@ export default function ImpactRecommendationsView({
     [activeRecommendations, selectedRecId]
   )
 
-  const impactOverlays = useMemo(
-    () => ({
+  const impactOverlays = useMemo(() => {
+    if (isLiveMode) {
+      return {
+        actualRegions: showActual
+          ? mapLiveZonesToOverlay(liveBackendImpact?.currently_affected_regions)
+          : [],
+        threatenedRegions: showThreatened
+          ? mapLiveZonesToOverlay(liveBackendImpact?.predicted_affected_regions)
+          : [],
+        predictedRegions: showPredicted
+          ? mapLiveZonesToOverlay(liveBackendImpact?.potentially_vulnerable_regions)
+          : [],
+      }
+    }
+    return {
       actualRegions: showActual ? DEMO_IMPACT_ASSESSMENT.actual_affected_regions : [],
       threatenedRegions: showThreatened ? DEMO_IMPACT_ASSESSMENT.threatened_regions : [],
       predictedRegions: showPredicted ? DEMO_IMPACT_ASSESSMENT.predicted_exposure_regions : [],
-    }),
-    [showActual, showThreatened, showPredicted]
-  )
+    }
+  }, [isLiveMode, liveBackendImpact, showActual, showThreatened, showPredicted])
 
   const handleSelectRegion = (region) => {
     if (!region?.bounds) return
@@ -111,7 +146,7 @@ export default function ImpactRecommendationsView({
                     onChange={(e) => setShowActual(e.target.checked)}
                   />
                   <span className="swatch" style={{ background: '#c4372d' }} />
-                  Actual affected
+                  {isLiveMode ? 'Currently affected' : 'Actual affected'}
                 </label>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
                   <input
@@ -120,7 +155,7 @@ export default function ImpactRecommendationsView({
                     onChange={(e) => setShowThreatened(e.target.checked)}
                   />
                   <span className="swatch" style={{ background: '#b86e18' }} />
-                  Threatened
+                  {isLiveMode ? 'Predicted affected' : 'Threatened'}
                 </label>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
                   <input
@@ -129,7 +164,7 @@ export default function ImpactRecommendationsView({
                     onChange={(e) => setShowPredicted(e.target.checked)}
                   />
                   <span className="swatch" style={{ background: '#7b6f2b' }} />
-                  Predicted exposure
+                  {isLiveMode ? 'Potentially vulnerable' : 'Predicted exposure'}
                 </label>
               </>
             )}

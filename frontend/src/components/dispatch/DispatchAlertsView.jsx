@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { cellToLatLng } from '../../data/demoWildfireData'
+import { GRID_SIZE, cellToLatLng } from '../../data/demoWildfireData'
 import {
   DEMO_DISPATCH_SUMMARY,
   DEMO_FIREFIGHTER_ALERTS,
@@ -48,8 +48,9 @@ export default function DispatchAlertsView({
   onAllocateResources,
 }) {
   const activeAlerts = isLiveMode ? liveAlerts : DEMO_FIREFIGHTER_ALERTS
+  const activeStations = isLiveMode ? liveStations : DEMO_STATIONS
   const [selectedAlertId, setSelectedAlertId] = useState(
-    DEMO_FIREFIGHTER_ALERTS[0]?.alert_id || null
+    isLiveMode ? null : DEMO_FIREFIGHTER_ALERTS[0]?.alert_id || null
   )
   const [focusTarget, setFocusTarget] = useState(null)
   const [showAlertsLayer, setShowAlertsLayer] = useState(true)
@@ -57,25 +58,99 @@ export default function DispatchAlertsView({
 
   const useSchematic = isLiveMode && !liveMeta?.hasGeographicOrigin
 
+  const effectiveSelectedAlert = useMemo(() => {
+    if (selectedAlertId) {
+      const match = activeAlerts.find((a) => a.alert_id === selectedAlertId)
+      if (match) return match
+    }
+    return activeAlerts[0] || null
+  }, [activeAlerts, selectedAlertId])
+
+  const effectiveSelectedAlertId = effectiveSelectedAlert?.alert_id || null
+
+  let defaultIncidentCoord = { row: null, col: null, source: null }
+  if (isLiveMode) {
+    if (
+      effectiveSelectedAlert &&
+      typeof effectiveSelectedAlert.row === 'number' &&
+      Number.isInteger(effectiveSelectedAlert.row) &&
+      effectiveSelectedAlert.row >= 0 &&
+      effectiveSelectedAlert.row < GRID_SIZE &&
+      typeof effectiveSelectedAlert.col === 'number' &&
+      Number.isInteger(effectiveSelectedAlert.col) &&
+      effectiveSelectedAlert.col >= 0 &&
+      effectiveSelectedAlert.col < GRID_SIZE
+    ) {
+      defaultIncidentCoord = {
+        row: effectiveSelectedAlert.row,
+        col: effectiveSelectedAlert.col,
+        source: `selected alert ${effectiveSelectedAlert.alert_id}`,
+      }
+    } else if (simData?.state && typeof simData.state.length === 'number') {
+      for (let i = 0; i < simData.state.length; i++) {
+        if (simData.state[i] === 1) {
+          defaultIncidentCoord = {
+            row: Math.floor(i / GRID_SIZE),
+            col: i % GRID_SIZE,
+            source: 'active burning cell',
+          }
+          break
+        }
+      }
+    }
+  }
+
   const safetyOverlays = useMemo(
     () => ({
-      alerts: showAlertsLayer ? DEMO_FIREFIGHTER_ALERTS : [],
-      stations: showStationsLayer ? DEMO_STATIONS : [],
-      selectedAlertId,
+      alerts: showAlertsLayer
+        ? activeAlerts.filter(
+            (a) =>
+              typeof a.row === 'number' &&
+              Number.isFinite(a.row) &&
+              typeof a.col === 'number' &&
+              Number.isFinite(a.col)
+          )
+        : [],
+      stations: showStationsLayer
+        ? activeStations.filter(
+            (s) =>
+              typeof s.row === 'number' &&
+              Number.isFinite(s.row) &&
+              typeof s.col === 'number' &&
+              Number.isFinite(s.col)
+          )
+        : [],
+      selectedAlertId: effectiveSelectedAlertId,
     }),
-    [showAlertsLayer, showStationsLayer, selectedAlertId]
+    [showAlertsLayer, showStationsLayer, activeAlerts, activeStations, effectiveSelectedAlertId]
   )
 
   const handleSelectAlert = (alert) => {
     setSelectedAlertId(alert.alert_id)
-    setFocusTarget(cellToLatLng(alert.row, alert.col))
+    if (
+      !useSchematic &&
+      typeof alert.row === 'number' &&
+      Number.isFinite(alert.row) &&
+      typeof alert.col === 'number' &&
+      Number.isFinite(alert.col)
+    ) {
+      setFocusTarget(cellToLatLng(alert.row, alert.col))
+    }
   }
 
   const handleSelectAssignment = (assignment) => {
-    setFocusTarget(cellToLatLng(assignment.row, assignment.col))
+    if (
+      !useSchematic &&
+      typeof assignment.row === 'number' &&
+      Number.isFinite(assignment.row) &&
+      typeof assignment.col === 'number' &&
+      Number.isFinite(assignment.col)
+    ) {
+      setFocusTarget(cellToLatLng(assignment.row, assignment.col))
+    }
   }
 
-  const hasUnavailableDistance = DEMO_FIREFIGHTER_ALERTS.some(
+  const hasUnavailableDistance = activeAlerts.some(
     (a) => a.distance_to_fire_meters === null
   )
 
@@ -118,7 +193,7 @@ export default function DispatchAlertsView({
                     onChange={(e) => setShowAlertsLayer(e.target.checked)}
                   />
                   <span className="swatch" style={{ background: '#c4372d', borderRadius: '50%' }} />
-                  Safety alerts ({DEMO_FIREFIGHTER_ALERTS.length})
+                  Safety alerts ({activeAlerts.length})
                 </label>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
                   <input
@@ -127,7 +202,7 @@ export default function DispatchAlertsView({
                     onChange={(e) => setShowStationsLayer(e.target.checked)}
                   />
                   <span className="swatch" style={{ background: '#27734f', borderRadius: '50%' }} />
-                  Stations ({DEMO_STATIONS.length})
+                  Stations ({activeStations.length})
                 </label>
               </>
             )}
@@ -165,7 +240,7 @@ export default function DispatchAlertsView({
 
         <AlertCentrePanel
           alerts={activeAlerts}
-          selectedAlertId={selectedAlertId}
+          selectedAlertId={effectiveSelectedAlertId}
           onSelectAlert={handleSelectAlert}
           isDemonstration={!isLiveMode}
           onAcknowledgeAlert={isLiveMode ? onAcknowledgeAlert : undefined}
@@ -177,10 +252,13 @@ export default function DispatchAlertsView({
         />
 
         <MultiStationDispatchPanel
-          dispatch={DEMO_DISPATCH_SUMMARY}
+          dispatch={isLiveMode ? null : DEMO_DISPATCH_SUMMARY}
           isDemonstration={!isLiveMode}
           stations={liveStations}
           dispatchPlans={liveDispatchPlans}
+          defaultIncidentRow={defaultIncidentCoord.row}
+          defaultIncidentCol={defaultIncidentCoord.col}
+          coordinateSource={defaultIncidentCoord.source}
           loading={isLiveMode ? dispatchLoading : false}
           error={isLiveMode ? dispatchError : null}
           actionPending={dispatchActionPending}
@@ -190,8 +268,8 @@ export default function DispatchAlertsView({
 
         <PersonnelAssignmentTable
           assignments={isLiveMode ? liveUnits : DEMO_DISPATCH_SUMMARY.assignments}
-          totalAssignedPersonnel={DEMO_DISPATCH_SUMMARY.personnel_assigned}
-          stationCount={DEMO_DISPATCH_SUMMARY.supporting_stations.length}
+          totalAssignedPersonnel={isLiveMode ? null : DEMO_DISPATCH_SUMMARY.personnel_assigned}
+          stationCount={isLiveMode ? liveStations.length : DEMO_DISPATCH_SUMMARY.supporting_stations.length}
           isDemonstration={!isLiveMode}
           onSelectAssignment={!isLiveMode ? handleSelectAssignment : undefined}
           onAllocateResources={isLiveMode ? onAllocateResources : undefined}

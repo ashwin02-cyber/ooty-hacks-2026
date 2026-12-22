@@ -1,17 +1,17 @@
 // Demonstration fixtures for Feature 1: Firefighter Alert & Multi-Station Dispatch
 // All fields follow the agreed snake_case contract.
-// Clearly labelled as DEMONSTRATION DATA (non-live) until backend endpoints are confirmed.
+// Clearly labelled as DEMONSTRATION DATA (non-live) with synthetic Mudumalai-region placeholders.
 
 export const DISPATCH_DEMO_PROVENANCE = {
   is_demonstration: true,
   label: 'DEMONSTRATION DATA',
-  note: 'Simulated Mudumalai-Region Forest Demonstration Scenario multi-station dispatch and firefighter safety alerts (non-live).',
+  note: 'Simulated Mudumalai-Region Forest Demonstration Scenario multi-station dispatch and firefighter safety alerts (illustrative, non-live).',
 }
 
 export const DEMO_STATIONS = [
   {
-    station_id: 'STN-OOTY-01',
-    station_name: 'Ooty Central Fire Station',
+    station_id: 'STN-MUD-N01',
+    station_name: 'Mudumalai North Demo Post (Illustrative)',
     row: 12,
     col: 22,
     status: 'active',
@@ -19,8 +19,8 @@ export const DEMO_STATIONS = [
     personnel_committed: 10,
   },
   {
-    station_id: 'STN-COON-02',
-    station_name: 'Coonoor Hill Response Base',
+    station_id: 'STN-MUD-S02',
+    station_name: 'Mudumalai South Demo Base (Illustrative)',
     row: 44,
     col: 48,
     status: 'supporting',
@@ -28,8 +28,8 @@ export const DEMO_STATIONS = [
     personnel_committed: 8,
   },
   {
-    station_id: 'STN-KOT-03',
-    station_name: 'Kotagiri Forestry Outpost',
+    station_id: 'STN-MUD-E03',
+    station_name: 'Mudumalai East Demo Outpost (Illustrative)',
     row: 20,
     col: 54,
     status: 'standby',
@@ -41,9 +41,9 @@ export const DEMO_STATIONS = [
 export const DEMO_FIREFIGHTER_ALERTS = [
   {
     alert_id: 'ALT-2026-001',
-    incident_id: 'INC-NILGIRI-01',
+    incident_id: 'INC-MUD-DEMO-01',
     firefighter_id: 'FF-014',
-    assigned_station: 'Ooty Central Fire Station',
+    assigned_station: 'Mudumalai North Demo Post (Illustrative)',
     row: 24,
     col: 35,
     alert_severity: 'CRITICAL',
@@ -55,9 +55,9 @@ export const DEMO_FIREFIGHTER_ALERTS = [
   },
   {
     alert_id: 'ALT-2026-002',
-    incident_id: 'INC-NILGIRI-01',
+    incident_id: 'INC-MUD-DEMO-01',
     firefighter_id: 'FF-021',
-    assigned_station: 'Coonoor Hill Response Base',
+    assigned_station: 'Mudumalai South Demo Base (Illustrative)',
     row: 33,
     col: 42,
     alert_severity: 'HIGH',
@@ -69,9 +69,9 @@ export const DEMO_FIREFIGHTER_ALERTS = [
   },
   {
     alert_id: 'ALT-2026-003',
-    incident_id: 'INC-NILGIRI-01',
+    incident_id: 'INC-MUD-DEMO-01',
     firefighter_id: 'FF-008',
-    assigned_station: 'Ooty Central Fire Station',
+    assigned_station: 'Mudumalai North Demo Post (Illustrative)',
     row: 16,
     col: 36,
     alert_severity: 'MODERATE',
@@ -83,9 +83,9 @@ export const DEMO_FIREFIGHTER_ALERTS = [
   },
   {
     alert_id: 'ALT-2026-004',
-    incident_id: 'INC-NILGIRI-01',
+    incident_id: 'INC-MUD-DEMO-01',
     firefighter_id: 'FF-033',
-    assigned_station: 'Kotagiri Forestry Outpost',
+    assigned_station: 'Mudumalai East Demo Outpost (Illustrative)',
     row: 40,
     col: 28,
     alert_severity: 'LOW',
@@ -98,8 +98,8 @@ export const DEMO_FIREFIGHTER_ALERTS = [
 ]
 
 export const DEMO_DISPATCH_SUMMARY = {
-  dispatch_id: 'DSP-NILGIRI-04',
-  incident_id: 'INC-NILGIRI-01',
+  dispatch_id: 'DSP-MUD-DEMO-04',
+  incident_id: 'INC-MUD-DEMO-01',
   dispatch_status: 'escalated_multi_station',
   acknowledgement_status: 'partial_acknowledged',
   personnel_requested: 28,
@@ -108,20 +108,20 @@ export const DEMO_DISPATCH_SUMMARY = {
   timestamp: '2026-12-21T09:42:00+05:30',
   supporting_stations: [
     {
-      station_id: 'STN-OOTY-01',
-      station_name: 'Ooty Central Fire Station',
+      station_id: 'STN-MUD-N01',
+      station_name: 'Mudumalai North Demo Post (Illustrative)',
       personnel_committed: 10,
       status: 'acknowledged',
     },
     {
-      station_id: 'STN-COON-02',
-      station_name: 'Coonoor Hill Response Base',
+      station_id: 'STN-MUD-S02',
+      station_name: 'Mudumalai South Demo Base (Illustrative)',
       personnel_committed: 8,
       status: 'acknowledged',
     },
     {
-      station_id: 'STN-KOT-03',
-      station_name: 'Kotagiri Forestry Outpost',
+      station_id: 'STN-MUD-E03',
+      station_name: 'Mudumalai East Demo Outpost (Illustrative)',
       personnel_committed: 4,
       status: 'pending_ack',
     },
@@ -129,7 +129,7 @@ export const DEMO_DISPATCH_SUMMARY = {
   assignments: [
     {
       firefighter_id: 'FF-014',
-      assigned_station: 'Ooty Central Fire Station',
+      assigned_station: 'Mudumalai North Demo Post (Illustrative)',
       row: 24,
       col: 35,
       status: 'deployed',
@@ -138,7 +138,7 @@ export const DEMO_DISPATCH_SUMMARY = {
     },
     {
       firefighter_id: 'FF-021',
-      assigned_station: 'Coonoor Hill Response Base',
+      assigned_station: 'Mudumalai South Demo Base (Illustrative)',
       row: 33,
       col: 42,
       status: 'deployed',
@@ -147,7 +147,7 @@ export const DEMO_DISPATCH_SUMMARY = {
     },
     {
       firefighter_id: 'FF-008',
-      assigned_station: 'Ooty Central Fire Station',
+      assigned_station: 'Mudumalai North Demo Post (Illustrative)',
       row: 16,
       col: 36,
       status: 'cooldown',
@@ -156,7 +156,7 @@ export const DEMO_DISPATCH_SUMMARY = {
     },
     {
       firefighter_id: 'FF-033',
-      assigned_station: 'Kotagiri Forestry Outpost',
+      assigned_station: 'Mudumalai East Demo Outpost (Illustrative)',
       row: 40,
       col: 28,
       status: 'available',
@@ -165,7 +165,7 @@ export const DEMO_DISPATCH_SUMMARY = {
     },
     {
       firefighter_id: 'FF-019',
-      assigned_station: 'Coonoor Hill Response Base',
+      assigned_station: 'Mudumalai South Demo Base (Illustrative)',
       row: 28,
       col: 44,
       status: 'refilling',

@@ -289,7 +289,7 @@ describe('App live simulation lifecycle & grid integration', () => {
     await user.click(screen.getByRole('button', { name: 'Dispatch & Alerts' }))
     expect(screen.getByTestId('exposure-aggregate-status')).toHaveTextContent('Unavailable')
     expect(screen.getByText('AI service unreachable')).toBeInTheDocument()
-    expect(screen.getByText('Active fire within 3 cells')).toBeInTheDocument()
+    expect(await screen.findByText('Active fire within 3 cells')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Acknowledge' }))
     await waitFor(() => {
       expect(screen.getByText('Acknowledged (incident_commander)')).toBeInTheDocument()

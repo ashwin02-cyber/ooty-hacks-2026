@@ -17,7 +17,7 @@ export const SECTOR_KM = (GRID_SIZE * CELL_METERS) / 1000 // 6.4 km x 6.4 km
 // Illustrative demonstration geography only — exact reserve-boundary containment unverified; no real wildfire is represented.
 export const MAP_CENTER = [11.6, 76.5]
 
-// Approximate degrees per 100m at ~11.41° N latitude
+// Approximate degrees per 100m at ~11.60° N latitude (Mudumalai-region demo center)
 const LAT_PER_100M = 100 / 110574
 const LNG_PER_100M = 100 / (111320 * Math.cos((MAP_CENTER[0] * Math.PI) / 180))
 

@@ -12,7 +12,7 @@ export default function ProvenanceBanner({
         <span className="fl-provenance-text">
           {isDemonstration
             ? backendConnected
-              ? 'Backend /health is online, but provisional dispatch/impact endpoints are not yet confirmed. Showing clearly labelled demonstration fixtures.'
+              ? 'Backend /health is online. Currently showing clearly labelled demonstration fixtures (non-live).'
               : 'Backend simulation API offline. Showing clearly labelled demonstration fixtures (non-live).'
             : 'Displaying live backend-confirmed telemetry and AI/ML assessments.'}
         </span>

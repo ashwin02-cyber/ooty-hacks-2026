@@ -34,6 +34,7 @@ export default function HistoryAnalyticsView({
   isLiveMode = false,
   backendConnected = false,
   liveMetrics = null,
+  metricsError = null,
   evaluations = [],
   evalLoading = false,
   evalError = null,
@@ -100,7 +101,12 @@ export default function HistoryAnalyticsView({
           <section className="analytics-lead" style={{ marginTop: 14 }}>
             <div className="chart-section">
               <h3>Simulation Metrics History</h3>
-              <p>Burning cells and cumulative burned area (ha) recorded per step</p>
+              <p>Active burning cells and cumulative burned-only area (ha) recorded per step</p>
+              {metricsError && (
+                <div className="fl-error-banner" role="alert" style={{ marginBottom: 8 }}>
+                  {metricsError}
+                </div>
+              )}
               <div style={{ width: '100%', height: 260 }}>
                 {historyRows.length > 0 ? (
                   <ResponsiveContainer>
@@ -112,7 +118,7 @@ export default function HistoryAnalyticsView({
                       <Legend wrapperStyle={{ fontSize: 13 }} />
                       <Area
                         type="monotone"
-                        dataKey="burning_cells"
+                        dataKey="total_burning_cells"
                         name="Burning cells"
                         stroke="#c4372d"
                         fill="#c4372d"
@@ -121,7 +127,7 @@ export default function HistoryAnalyticsView({
                       />
                       <Area
                         type="monotone"
-                        dataKey="burned_area_hectares"
+                        dataKey="total_burned_area_hectares"
                         name="Burned area (ha)"
                         stroke="#3b3735"
                         fill="#3b3735"

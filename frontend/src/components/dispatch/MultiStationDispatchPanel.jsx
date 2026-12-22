@@ -7,15 +7,34 @@ export default function MultiStationDispatchPanel({
   isDemonstration = true,
   stations = [],
   dispatchPlans = [],
+  defaultIncidentRow = null,
+  defaultIncidentCol = null,
+  coordinateSource = null,
   loading = false,
   error = null,
   actionPending = false,
   onCreateDispatchPlan,
   onApproveDispatchPlan,
 }) {
-  const [personnelRequired, setPersonnelRequired] = useState(12)
+  const [personnelRequired, setPersonnelRequired] = useState('12')
   const [incidentSeverity, setIncidentSeverity] = useState('HIGH')
+  const [rowOverride, setRowOverride] = useState(null)
+  const [colOverride, setColOverride] = useState(null)
+  const [formError, setFormError] = useState(null)
   const [confirming, setConfirming] = useState(null)
+
+  const effectiveRow =
+    rowOverride !== null
+      ? rowOverride
+      : typeof defaultIncidentRow === 'number'
+        ? String(defaultIncidentRow)
+        : ''
+  const effectiveCol =
+    colOverride !== null
+      ? colOverride
+      : typeof defaultIncidentCol === 'number'
+        ? String(defaultIncidentCol)
+        : ''
 
   if (isDemonstration) {
     if (loading) {
@@ -180,11 +199,46 @@ export default function MultiStationDispatchPanel({
           {onCreateDispatchPlan && (
             <form
               className="fl-dispatch-form"
+              noValidate
               onSubmit={(e) => {
                 e.preventDefault()
+                const parsedPersonnel = Number(personnelRequired)
+                if (
+                  personnelRequired.trim() === '' ||
+                  !Number.isInteger(parsedPersonnel) ||
+                  parsedPersonnel < 1 ||
+                  parsedPersonnel > 500
+                ) {
+                  setFormError('Personnel required must be an integer between 1 and 500.')
+                  return
+                }
+                const trimmedRow = effectiveRow.trim()
+                const trimmedCol = effectiveCol.trim()
+                if (trimmedRow === '' || trimmedCol === '') {
+                  setFormError(
+                    'Incident row and column are required (0–63). No default coordinates are substituted in live mode.'
+                  )
+                  return
+                }
+                const parsedRow = Number(trimmedRow)
+                const parsedCol = Number(trimmedCol)
+                if (
+                  !Number.isInteger(parsedRow) ||
+                  !Number.isInteger(parsedCol) ||
+                  parsedRow < 0 ||
+                  parsedRow > 63 ||
+                  parsedCol < 0 ||
+                  parsedCol > 63
+                ) {
+                  setFormError('Incident coordinates must be integers between 0 and 63.')
+                  return
+                }
+                setFormError(null)
                 onCreateDispatchPlan({
-                  personnel_required: Number(personnelRequired) || 1,
+                  personnel_required: parsedPersonnel,
                   incident_severity: incidentSeverity,
+                  incident_row: parsedRow,
+                  incident_col: parsedCol,
                 })
               }}
             >
@@ -195,7 +249,10 @@ export default function MultiStationDispatchPanel({
                   min={1}
                   max={500}
                   value={personnelRequired}
-                  onChange={(e) => setPersonnelRequired(Number(e.target.value))}
+                  onChange={(e) => {
+                    setPersonnelRequired(e.target.value)
+                    setFormError(null)
+                  }}
                   className="fl-select-inline coord"
                   aria-label="Personnel required"
                 />
@@ -214,6 +271,38 @@ export default function MultiStationDispatchPanel({
                   <option value="LOW">LOW</option>
                 </select>
               </label>
+              <label className="fl-form-field">
+                <span>Row (0–63)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={63}
+                  value={effectiveRow}
+                  placeholder="Row"
+                  onChange={(e) => {
+                    setRowOverride(e.target.value)
+                    setFormError(null)
+                  }}
+                  className="fl-select-inline coord"
+                  aria-label="Incident row"
+                />
+              </label>
+              <label className="fl-form-field">
+                <span>Col (0–63)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={63}
+                  value={effectiveCol}
+                  placeholder="Col"
+                  onChange={(e) => {
+                    setColOverride(e.target.value)
+                    setFormError(null)
+                  }}
+                  className="fl-select-inline coord"
+                  aria-label="Incident col"
+                />
+              </label>
               <button
                 type="submit"
                 className="fl-btn primary"
@@ -221,6 +310,36 @@ export default function MultiStationDispatchPanel({
               >
                 {actionPending ? 'Submitting…' : 'Create Dispatch Plan'}
               </button>
+              <div className="fl-muted-inline" style={{ width: '100%' }}>
+                {rowOverride !== null || colOverride !== null ? (
+                  <>
+                    Using operator-entered coordinates.{' '}
+                    {typeof defaultIncidentRow === 'number' &&
+                      typeof defaultIncidentCol === 'number' && (
+                        <button
+                          type="button"
+                          className="text-link"
+                          onClick={() => {
+                            setRowOverride(null)
+                            setColOverride(null)
+                            setFormError(null)
+                          }}
+                        >
+                          Use suggested (R{defaultIncidentRow}:C{defaultIncidentCol})
+                        </button>
+                      )}
+                  </>
+                ) : coordinateSource ? (
+                  `Coordinates prefilled from ${coordinateSource} (R${defaultIncidentRow}:C${defaultIncidentCol}).`
+                ) : (
+                  'No active alert or burning cell coordinate available — enter Row and Col manually (0–63).'
+                )}
+              </div>
+              {formError && (
+                <div className="fl-error-banner" role="alert" style={{ width: '100%', marginTop: 4 }}>
+                  {formError}
+                </div>
+              )}
             </form>
           )}
 

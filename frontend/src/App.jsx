@@ -98,6 +98,7 @@ function App() {
   const [dispatchActionPending, setDispatchActionPending] = useState(false)
   const [liveAllocationPlan, setLiveAllocationPlan] = useState(null)
   const [liveMetrics, setLiveMetrics] = useState(null)
+  const [metricsError, setMetricsError] = useState(null)
   const [evaluations, setEvaluations] = useState([])
   const [evalLoading, setEvalLoading] = useState(false)
   const [evalError, setEvalError] = useState(null)
@@ -105,6 +106,8 @@ function App() {
   const [liveError, setLiveError] = useState(null)
   const [simActionPending, setSimActionPending] = useState(false)
   const simActionPendingRef = useRef(false)
+  const opsRequestSeqRef = useRef(0)
+  const activeSimIdRef = useRef(null)
 
   const demoRiskMatrix = useMemo(() => buildRiskMatrix(), [])
   const demoSimData = useMemo(
@@ -178,12 +181,14 @@ function App() {
   }, [runHealthCheck])
 
   const refreshLiveOperationalData = useCallback(async (simId) => {
+    const requestSeq = ++opsRequestSeqRef.current
     setAlertsLoading(true)
     setRecsLoading(true)
     setDispatchLoading(true)
     setAlertsError(null)
     setRecsError(null)
     setDispatchError(null)
+    setMetricsError(null)
 
     const [alertsResult, recsResult, unitsResult, stationsResult, dispatchResult, metricsResult] =
       await Promise.allSettled([
@@ -194,6 +199,11 @@ function App() {
         getSimulationDispatch(simId),
         getSimulationMetrics(simId),
       ])
+
+    // Ignore stale responses if a newer refresh, reset, or simulation switch occurred.
+    if (requestSeq !== opsRequestSeqRef.current || activeSimIdRef.current !== simId) {
+      return
+    }
 
     if (alertsResult.status === 'fulfilled') {
       setLiveAlerts(adaptBackendAlerts(alertsResult.value))
@@ -209,21 +219,31 @@ function App() {
     }
     setRecsLoading(false)
 
+    const dispatchErrors = []
     if (unitsResult.status === 'fulfilled') {
       setLiveUnits(adaptBackendUnits(unitsResult.value))
+    } else {
+      dispatchErrors.push(unitsResult.reason?.message || 'Failed to load units')
     }
     if (stationsResult.status === 'fulfilled') {
       setLiveStations(adaptBackendStations(stationsResult.value))
+    } else {
+      dispatchErrors.push(stationsResult.reason?.message || 'Failed to load stations')
     }
     if (dispatchResult.status === 'fulfilled') {
       setLiveDispatchPlans(adaptBackendDispatchPlans(dispatchResult.value))
     } else {
-      setDispatchError(dispatchResult.reason?.message || 'Failed to load dispatch plans')
+      dispatchErrors.push(dispatchResult.reason?.message || 'Failed to load dispatch plans')
+    }
+    if (dispatchErrors.length > 0) {
+      setDispatchError(dispatchErrors.join(' · '))
     }
     setDispatchLoading(false)
 
     if (metricsResult.status === 'fulfilled') {
       setLiveMetrics(metricsResult.value)
+    } else {
+      setMetricsError(metricsResult.reason?.message || 'Failed to load metrics')
     }
   }, [])
 
@@ -258,8 +278,11 @@ function App() {
         created.fire_metrics,
         adapted.state,
         adapted.spreadProb,
-        adapted.containmentMask
+        adapted.containmentMask,
+        adapted.meta?.metadata?.cell_size_meters ?? 100
       )
+      opsRequestSeqRef.current++
+      activeSimIdRef.current = created.simulation_id || simId
       setLiveGrid({ ...adapted, metrics: mergedMetrics })
       setLiveSimStatus(created)
       setLiveAiExposure(adaptAiExposureAssessments(null, created.current_step ?? 0))
@@ -273,6 +296,10 @@ function App() {
       setLiveDispatchPlans([])
       setLiveAllocationPlan(null)
       setLiveMetrics(null)
+      setMetricsError(null)
+      setAlertsError(null)
+      setRecsError(null)
+      setDispatchError(null)
       setDataMode('live')
 
       try {
@@ -293,8 +320,15 @@ function App() {
   }, [refreshLiveOperationalData, refreshEvaluations])
 
   const handleSwitchToDemo = useCallback(() => {
+    opsRequestSeqRef.current++
+    activeSimIdRef.current = null
     setDataMode('demo')
     setLiveError(null)
+    setAlertsError(null)
+    setRecsError(null)
+    setDispatchError(null)
+    setImpactError(null)
+    setMetricsError(null)
   }, [])
 
   useEffect(() => {
@@ -428,8 +462,11 @@ function App() {
         resetStatus.fire_metrics,
         adapted.state,
         adapted.spreadProb,
-        adapted.containmentMask
+        adapted.containmentMask,
+        adapted.meta?.metadata?.cell_size_meters ?? 100
       )
+      opsRequestSeqRef.current++
+      activeSimIdRef.current = liveSimStatus.simulation_id
       setLiveGrid({ ...adapted, metrics: mergedMetrics })
       setLiveSimStatus(resetStatus)
       setLiveAiExposure(adaptAiExposureAssessments(null, resetStatus.current_step ?? 0))
@@ -443,6 +480,10 @@ function App() {
       setLiveDispatchPlans([])
       setLiveAllocationPlan(null)
       setLiveMetrics(null)
+      setMetricsError(null)
+      setAlertsError(null)
+      setRecsError(null)
+      setDispatchError(null)
 
       try {
         const impactRes = await getSimulationImpact(liveSimStatus.simulation_id)
@@ -481,15 +522,32 @@ function App() {
   }, [isLiveMode, liveSimStatus, refreshLiveOperationalData])
 
   const handleCreateDispatchPlan = useCallback(
-    async ({ personnel_required, incident_severity }) => {
+    async ({ personnel_required, incident_severity, incident_row, incident_col }) => {
       if (!isLiveMode || !liveSimStatus?.simulation_id || dispatchActionPending) return
+      const row = Number(incident_row)
+      const col = Number(incident_col)
+      if (
+        incident_row === null ||
+        incident_row === undefined ||
+        incident_col === null ||
+        incident_col === undefined ||
+        !Number.isInteger(row) ||
+        !Number.isInteger(col) ||
+        row < 0 ||
+        row > 63 ||
+        col < 0 ||
+        col > 63
+      ) {
+        setDispatchError('Valid incident coordinates (integers 0–63) are required to create a dispatch plan.')
+        return
+      }
       setDispatchActionPending(true)
       setDispatchError(null)
       try {
         const res = await createSimulationDispatch(liveSimStatus.simulation_id, {
           incident_id: `INC-${liveSimStatus.simulation_id}`,
-          incident_row: 30,
-          incident_col: 24,
+          incident_row: row,
+          incident_col: col,
           personnel_required,
           incident_severity,
         })
@@ -734,6 +792,8 @@ function App() {
               isLiveMode={isLiveMode}
               liveMeta={liveGrid?.meta || null}
               liveSimStatus={liveSimStatus}
+              liveUnits={liveUnits}
+              liveBackendImpact={liveBackendImpact}
               liveError={liveError}
               simActionPending={simActionPending}
               onStartLiveSim={handleStartLiveSim}
@@ -820,6 +880,7 @@ function App() {
               isLiveMode={isLiveMode}
               backendConnected={healthStatus === 'online' && networkOnline}
               liveMetrics={liveMetrics}
+              metricsError={metricsError}
               evaluations={evaluations}
               evalLoading={evalLoading}
               evalError={evalError}
