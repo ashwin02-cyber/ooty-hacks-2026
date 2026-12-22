@@ -40,8 +40,8 @@ export default function ImpactRecommendationsView({
   onUpdateRecommendationStatus,
 }) {
   const activeRecommendations = isLiveMode ? liveRecommendations : DEMO_RECOMMENDATIONS
-  const [selectedRecId, setSelectedRecId] = useState(
-    DEMO_RECOMMENDATIONS[0]?.recommendation_id || null
+  const [selectedRecId, setSelectedRecId] = useState(() =>
+    isLiveMode ? null : DEMO_RECOMMENDATIONS[0]?.recommendation_id || null
   )
   const [focusTarget, setFocusTarget] = useState(null)
   const [showActual, setShowActual] = useState(true)
@@ -58,17 +58,23 @@ export default function ImpactRecommendationsView({
     [activeRecommendations, selectedRecId]
   )
 
-  const impactOverlays = useMemo(
-    () => ({
+  const impactOverlays = useMemo(() => {
+    if (isLiveMode) {
+      return {
+        actualRegions: [],
+        threatenedRegions: [],
+        predictedRegions: [],
+      }
+    }
+    return {
       actualRegions: showActual ? DEMO_IMPACT_ASSESSMENT.actual_affected_regions : [],
       threatenedRegions: showThreatened ? DEMO_IMPACT_ASSESSMENT.threatened_regions : [],
       predictedRegions: showPredicted ? DEMO_IMPACT_ASSESSMENT.predicted_exposure_regions : [],
-    }),
-    [showActual, showThreatened, showPredicted]
-  )
+    }
+  }, [isLiveMode, showActual, showThreatened, showPredicted])
 
   const handleSelectRegion = (region) => {
-    if (!region?.bounds) return
+    if (useSchematic || !region?.bounds) return
     const centerRow = Math.round((region.bounds.min_row + region.bounds.max_row) / 2)
     const centerCol = Math.round((region.bounds.min_col + region.bounds.max_col) / 2)
     setFocusTarget(cellToLatLng(centerRow, centerCol))
@@ -92,6 +98,7 @@ export default function ImpactRecommendationsView({
                 layers={IMPACT_MAP_LAYERS}
                 focusTarget={focusTarget}
                 zoom={13}
+                units={isLiveMode ? [] : undefined}
                 impactOverlays={impactOverlays}
               />
             )}

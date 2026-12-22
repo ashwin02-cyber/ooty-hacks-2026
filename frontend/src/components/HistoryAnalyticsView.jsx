@@ -54,7 +54,16 @@ export default function HistoryAnalyticsView({
   })
 
   if (isLiveMode) {
-    const historyRows = Array.isArray(liveMetrics?.history) ? liveMetrics.history : []
+    const rawHistory = Array.isArray(liveMetrics?.history) ? liveMetrics.history : []
+    const historyRows = rawHistory.map((row, idx) => ({
+      step: typeof row?.step === 'number' ? row.step : idx,
+      total_burning_cells:
+        typeof row?.total_burning_cells === 'number' ? row.total_burning_cells : null,
+      total_burned_area_hectares:
+        typeof row?.total_burned_area_hectares === 'number'
+          ? row.total_burned_area_hectares
+          : null,
+    }))
     const latestEval = evaluations[0] || null
     const evalChartData = latestEval
       ? [
@@ -112,7 +121,7 @@ export default function HistoryAnalyticsView({
                       <Legend wrapperStyle={{ fontSize: 13 }} />
                       <Area
                         type="monotone"
-                        dataKey="burning_cells"
+                        dataKey="total_burning_cells"
                         name="Burning cells"
                         stroke="#c4372d"
                         fill="#c4372d"
@@ -121,7 +130,7 @@ export default function HistoryAnalyticsView({
                       />
                       <Area
                         type="monotone"
-                        dataKey="burned_area_hectares"
+                        dataKey="total_burned_area_hectares"
                         name="Burned area (ha)"
                         stroke="#3b3735"
                         fill="#3b3735"

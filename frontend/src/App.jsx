@@ -40,6 +40,7 @@ import {
   adaptFireMetrics,
   adaptGridSnapshot,
   applyChangedCells,
+  resolveDispatchCoordinates,
 } from './api/adapters'
 import './App.css'
 import { buildRiskMatrix, simulateGridAtTimestep } from './data/demoWildfireData'
@@ -295,6 +296,11 @@ function App() {
   const handleSwitchToDemo = useCallback(() => {
     setDataMode('demo')
     setLiveError(null)
+    setImpactError(null)
+    setAlertsError(null)
+    setRecsError(null)
+    setDispatchError(null)
+    setEvalError(null)
   }, [])
 
   useEffect(() => {
@@ -481,15 +487,31 @@ function App() {
   }, [isLiveMode, liveSimStatus, refreshLiveOperationalData])
 
   const handleCreateDispatchPlan = useCallback(
-    async ({ personnel_required, incident_severity }) => {
+    async ({
+      personnel_required,
+      incident_severity,
+      incident_row,
+      incident_col,
+      selectedAlert,
+    }) => {
       if (!isLiveMode || !liveSimStatus?.simulation_id || dispatchActionPending) return
+      const resolved = resolveDispatchCoordinates({
+        explicitRow: incident_row,
+        explicitCol: incident_col,
+        selectedAlert,
+        liveGrid,
+      })
+      if (!resolved.valid) {
+        setDispatchError(resolved.error)
+        return
+      }
       setDispatchActionPending(true)
       setDispatchError(null)
       try {
         const res = await createSimulationDispatch(liveSimStatus.simulation_id, {
           incident_id: `INC-${liveSimStatus.simulation_id}`,
-          incident_row: 30,
-          incident_col: 24,
+          incident_row: resolved.row,
+          incident_col: resolved.col,
           personnel_required,
           incident_severity,
         })
@@ -503,7 +525,7 @@ function App() {
         setDispatchActionPending(false)
       }
     },
-    [isLiveMode, liveSimStatus, dispatchActionPending]
+    [isLiveMode, liveSimStatus, dispatchActionPending, liveGrid]
   )
 
   const handleApproveDispatchPlan = useCallback(
@@ -734,6 +756,8 @@ function App() {
               isLiveMode={isLiveMode}
               liveMeta={liveGrid?.meta || null}
               liveSimStatus={liveSimStatus}
+              liveUnits={liveUnits}
+              liveBackendImpact={liveBackendImpact}
               liveError={liveError}
               simActionPending={simActionPending}
               onStartLiveSim={handleStartLiveSim}

@@ -262,6 +262,7 @@ export default function TacticalMapView({
                 onSelectCell={setSelectedCell}
                 onHoverCoord={setHoverCoord}
                 zoom={13}
+                units={isLiveMode ? liveUnits : DEMO_RESPONSE_UNITS}
               />
             )}
           </div>

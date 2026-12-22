@@ -273,16 +273,18 @@ export default function WildfireMapCanvas({
   onHoverCoord,
   focusTarget,
   zoom = 13,
+  units = DEMO_RESPONSE_UNITS,
   safetyOverlays = null,
   impactOverlays = null,
 }) {
   const unitIcons = useMemo(() => {
     const map = {}
-    for (const unit of DEMO_RESPONSE_UNITS) {
-      map[unit.id] = createUnitIcon(unit)
+    for (const unit of units) {
+      const uid = unit.id || unit.unit_id
+      if (uid) map[uid] = createUnitIcon(unit)
     }
     return map
-  }, [])
+  }, [units])
 
   const selectedBounds = selectedCell ? cellToBounds(selectedCell.row, selectedCell.col) : null
 
@@ -322,31 +324,41 @@ export default function WildfireMapCanvas({
       )}
 
       {layers.responseUnits &&
-        DEMO_RESPONSE_UNITS.map((unit) => (
-          <Marker
-            key={unit.id}
-            position={cellToLatLng(unit.row, unit.col)}
-            icon={unitIcons[unit.id]}
-          >
-            <Popup>
-              <div style={{ minWidth: 200, fontSize: 13, lineHeight: 1.45 }}>
-                <div style={{ fontWeight: 600, marginBottom: 4, color: '#141715' }}>
-                  {unit.callsign} <span style={{ color: '#58605c' }}>({unit.id})</span>
-                </div>
-                <div style={{ color: '#3b433f', fontSize: 12, marginBottom: 5 }}>
-                  {unit.type} · {unit.sector}
-                </div>
-                <div style={{ fontSize: 12, marginBottom: 4, color: '#141715' }}>
-                  Status: {unit.status} ({unit.crew} personnel)
-                </div>
-                <div style={{ fontSize: 12, color: '#3b433f' }}>{unit.task}</div>
-                <div style={{ fontSize: 12, color: '#58605c', marginTop: 5 }}>
-                  Cell R{unit.row}:C{unit.col} (Demo)
-                </div>
-              </div>
-            </Popup>
-          </Marker>
-        ))}
+        units
+          .filter((unit) => Number.isInteger(unit.row) && Number.isInteger(unit.col))
+          .map((unit) => {
+            const uid = unit.id || unit.unit_id
+            return (
+              <Marker
+                key={uid}
+                position={cellToLatLng(unit.row, unit.col)}
+                icon={unitIcons[uid]}
+              >
+                <Popup>
+                  <div style={{ minWidth: 200, fontSize: 13, lineHeight: 1.45 }}>
+                    <div style={{ fontWeight: 600, marginBottom: 4, color: '#141715' }}>
+                      {unit.callsign || unit.unit_name || uid}{' '}
+                      <span style={{ color: '#58605c' }}>({uid})</span>
+                    </div>
+                    <div style={{ color: '#3b433f', fontSize: 12, marginBottom: 5 }}>
+                      {unit.type || unit.unit_type || 'Unit'}
+                      {unit.sector ? ` · ${unit.sector}` : ''}
+                    </div>
+                    <div style={{ fontSize: 12, marginBottom: 4, color: '#141715' }}>
+                      Status: {unit.status}{' '}
+                      {unit.crew != null ? `(${unit.crew} personnel)` : ''}
+                    </div>
+                    {unit.task && (
+                      <div style={{ fontSize: 12, color: '#3b433f' }}>{unit.task}</div>
+                    )}
+                    <div style={{ fontSize: 12, color: '#58605c', marginTop: 5 }}>
+                      Cell R{unit.row}:C{unit.col}
+                    </div>
+                  </div>
+                </Popup>
+              </Marker>
+            )
+          })}
 
       {safetyOverlays?.stations?.map((station) => (
         <CircleMarker

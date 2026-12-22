@@ -210,7 +210,7 @@ export const DEMO_FIRE_ZONES = [
   },
   {
     id: 'SEC-02',
-    name: 'Shola Ravine East',
+    name: 'Moyar Ravine East',
     risk: 'High',
     spreadRate: '0.9 km/h ENE',
     areaHa: 31,
@@ -275,7 +275,7 @@ export const DEMO_RESPONSE_UNITS = [
     row: 33,
     col: 43,
     labelPos: 'right',
-    task: 'Anchor & hold Shola Ravine line',
+    task: 'Anchor & hold Moyar Ravine line',
   },
   {
     id: 'HTK-02',

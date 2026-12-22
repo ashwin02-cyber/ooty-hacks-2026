@@ -765,3 +765,95 @@ export function adaptBackendDispatchPlans(rawResponse) {
 
   return list.map(adaptBackendDispatchPlan).filter(Boolean)
 }
+
+
+/**
+ * Derive and validate dispatch incident coordinates (0..63) for Live Mode.
+ * Priority:
+ * 1. Explicit operator input (both row and col must be integers in 0..63).
+ * 2. Selected live alert coordinates (if valid integers in 0..63).
+ * 3. Unambiguous single active burning cell in authoritative liveGrid.state.
+ * Never falls back to hardcoded or demonstration coordinates.
+ */
+export function resolveDispatchCoordinates({
+  explicitRow,
+  explicitCol,
+  selectedAlert = null,
+  liveGrid = null,
+} = {}) {
+  const hasExplicitRow = explicitRow !== '' && explicitRow !== null && explicitRow !== undefined
+  const hasExplicitCol = explicitCol !== '' && explicitCol !== null && explicitCol !== undefined
+
+  if (hasExplicitRow || hasExplicitCol) {
+    const r = Number(explicitRow)
+    const c = Number(explicitCol)
+    if (
+      !hasExplicitRow ||
+      !hasExplicitCol ||
+      !Number.isInteger(r) ||
+      !Number.isInteger(c) ||
+      r < 0 ||
+      r >= GRID_SIZE ||
+      c < 0 ||
+      c >= GRID_SIZE
+    ) {
+      return {
+        valid: false,
+        row: null,
+        col: null,
+        source: null,
+        error: `Incident row and column must be integers between 0 and ${GRID_SIZE - 1}.`,
+      }
+    }
+    return { valid: true, row: r, col: c, source: 'operator_input', error: null }
+  }
+
+  if (
+    selectedAlert &&
+    Number.isInteger(selectedAlert.row) &&
+    Number.isInteger(selectedAlert.col) &&
+    selectedAlert.row >= 0 &&
+    selectedAlert.row < GRID_SIZE &&
+    selectedAlert.col >= 0 &&
+    selectedAlert.col < GRID_SIZE
+  ) {
+    return {
+      valid: true,
+      row: selectedAlert.row,
+      col: selectedAlert.col,
+      source: 'selected_alert',
+      error: null,
+    }
+  }
+
+  if (liveGrid?.state && typeof liveGrid.state.length === 'number') {
+    const burningCoords = []
+    for (let idx = 0; idx < liveGrid.state.length; idx++) {
+      if (liveGrid.state[idx] === 1) {
+        burningCoords.push({
+          row: Math.floor(idx / GRID_SIZE),
+          col: idx % GRID_SIZE,
+        })
+        if (burningCoords.length > 1) break
+      }
+    }
+    if (burningCoords.length === 1) {
+      return {
+        valid: true,
+        row: burningCoords[0].row,
+        col: burningCoords[0].col,
+        source: 'authoritative_grid',
+        error: null,
+      }
+    }
+  }
+
+  return {
+    valid: false,
+    row: null,
+    col: null,
+    source: null,
+    error:
+      'Valid incident row and column (0–63) are required. Select an alert or enter coordinates.',
+  }
+}

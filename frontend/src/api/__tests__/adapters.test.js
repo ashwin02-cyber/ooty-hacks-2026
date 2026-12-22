@@ -13,6 +13,7 @@ import {
   applyChangedCells,
   hasValidGeographicOrigin,
   mapFireStateToCode,
+  resolveDispatchCoordinates,
 } from '../adapters'
 
 function make4096Cells(overrides = {}) {
@@ -407,5 +408,36 @@ describe('api/adapters', () => {
     })
     expect(plans[0].approval_status).toBe('pending_approval')
     expect(plans[0].assigned_units).toEqual(['FF-01'])
+  })
+
+  it('resolves dispatch coordinates from explicit input, selected alert, or single burning cell, and rejects ambiguous/missing cases', () => {
+    expect(
+      resolveDispatchCoordinates({ explicitRow: 12, explicitCol: 34 })
+    ).toEqual({ valid: true, row: 12, col: 34, source: 'operator_input', error: null })
+
+    expect(
+      resolveDispatchCoordinates({ explicitRow: 70, explicitCol: 10 }).valid
+    ).toBe(false)
+
+    expect(
+      resolveDispatchCoordinates({ selectedAlert: { alert_id: 'A1', row: 5, col: 9 } })
+    ).toEqual({ valid: true, row: 5, col: 9, source: 'selected_alert', error: null })
+
+    const singleFire = new Uint8Array(TOTAL_GRID_CELLS)
+    singleFire[10 * 64 + 20] = 1
+    expect(
+      resolveDispatchCoordinates({ liveGrid: { state: singleFire } })
+    ).toEqual({ valid: true, row: 10, col: 20, source: 'authoritative_grid', error: null })
+
+    const multiFire = new Uint8Array(TOTAL_GRID_CELLS)
+    multiFire[10 * 64 + 20] = 1
+    multiFire[11 * 64 + 21] = 1
+    expect(
+      resolveDispatchCoordinates({ liveGrid: { state: multiFire } }).valid
+    ).toBe(false)
+
+    expect(
+      resolveDispatchCoordinates({ liveGrid: { state: new Uint8Array(TOTAL_GRID_CELLS) } }).valid
+    ).toBe(false)
   })
 })

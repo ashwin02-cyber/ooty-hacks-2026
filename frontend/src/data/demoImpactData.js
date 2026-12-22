@@ -10,7 +10,7 @@ export const IMPACT_DEMO_PROVENANCE = {
 }
 
 export const DEMO_IMPACT_ASSESSMENT = {
-  incident_id: 'INC-NILGIRI-01',
+  incident_id: 'INC-MUDUMALAI-01',
   assessment_complete: false,
   incomplete_reasons: [
     'Live census / population density layer not yet connected; human_exposure marked incomplete where unverified.',
@@ -19,7 +19,7 @@ export const DEMO_IMPACT_ASSESSMENT = {
   actual_affected_regions: [
     {
       region_id: 'REG-ACT-01',
-      region_name: 'Upper Nilgiri Shola Crest',
+      region_name: 'Upper Mudumalai Canopy Crest',
       bounds: { min_row: 22, max_row: 28, min_col: 27, max_col: 35 },
       residential_exposure: 'none_observed',
       environmental_exposure: 'HIGH',
@@ -43,7 +43,7 @@ export const DEMO_IMPACT_ASSESSMENT = {
   predicted_exposure_regions: [
     {
       region_id: 'REG-PRD-01',
-      region_name: 'Doddabetta Approach Slope (T+3 to T+6)',
+      region_name: 'Moyar Valley Approach Slope (T+3 to T+6)',
       bounds: { min_row: 14, max_row: 22, min_col: 38, max_col: 48 },
       residential_exposure: 'MODERATE',
       environmental_exposure: 'HIGH',
@@ -57,7 +57,7 @@ export const DEMO_IMPACT_ASSESSMENT = {
 export const DEMO_RECOMMENDATIONS = [
   {
     recommendation_id: 'REC-2026-01',
-    incident_id: 'INC-NILGIRI-01',
+    incident_id: 'INC-MUDUMALAI-01',
     priority: 'CRITICAL',
     action_title: 'Reinforce Column 43 Firebreak & Withdraw FF-014',
     status: 'pending',
@@ -74,25 +74,25 @@ export const DEMO_RECOMMENDATIONS = [
   },
   {
     recommendation_id: 'REC-2026-02',
-    incident_id: 'INC-NILGIRI-01',
+    incident_id: 'INC-MUDUMALAI-01',
     priority: 'HIGH',
-    action_title: 'Escalate 6 Reserve Personnel from Kotagiri Outpost',
+    action_title: 'Escalate 6 Reserve Personnel from Theppakadu Outpost',
     status: 'approved',
     reason: 'Current multi-station assignment (22/28) leaves a 6-personnel shortage on active flanks.',
     supporting_evidence: [
-      'Kotagiri Forestry Outpost has 4 personnel committed and 4 additional in reserve.',
-      'Coonoor Unit FF-019 is currently refilling (15% resource remaining).',
+      'Theppakadu Forestry Outpost (Demo) has 4 personnel committed and 4 additional in reserve.',
+      'Moyar Unit FF-019 is currently refilling (15% resource remaining).',
     ],
     expected_benefit: 'Closes personnel gap on Sector Bravo and enables continuous fireline patrol.',
-    potential_consequences: 'Reduces Kotagiri local standby coverage for 90 minutes.',
+    potential_consequences: 'Reduces Theppakadu local standby coverage for 90 minutes.',
     incomplete_assessment_notes: null,
     timestamp: '2026-12-21T09:32:00+05:30',
   },
   {
     recommendation_id: 'REC-2026-03',
-    incident_id: 'INC-NILGIRI-01',
+    incident_id: 'INC-MUDUMALAI-01',
     priority: 'MODERATE',
-    action_title: 'Issue Pre-Advisory for Doddabetta Approach Infrastructure',
+    action_title: 'Issue Pre-Advisory for Moyar Approach Infrastructure',
     status: 'pending',
     reason: 'Predicted T+06 exposure envelope overlaps power-line and access road corridor.',
     supporting_evidence: [
@@ -106,7 +106,7 @@ export const DEMO_RECOMMENDATIONS = [
   },
   {
     recommendation_id: 'REC-2026-04',
-    incident_id: 'INC-NILGIRI-01',
+    incident_id: 'INC-MUDUMALAI-01',
     priority: 'LOW',
     action_title: 'Maintain Baseline Acoustic & Smoke Patrol on South Corridor',
     status: 'executed',

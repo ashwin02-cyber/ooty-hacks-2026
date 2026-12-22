@@ -7,6 +7,7 @@ export default function MultiStationDispatchPanel({
   isDemonstration = true,
   stations = [],
   dispatchPlans = [],
+  selectedAlert = null,
   loading = false,
   error = null,
   actionPending = false,
@@ -15,6 +16,9 @@ export default function MultiStationDispatchPanel({
 }) {
   const [personnelRequired, setPersonnelRequired] = useState(12)
   const [incidentSeverity, setIncidentSeverity] = useState('HIGH')
+  const [incidentRow, setIncidentRow] = useState('')
+  const [incidentCol, setIncidentCol] = useState('')
+  const [formError, setFormError] = useState(null)
   const [confirming, setConfirming] = useState(null)
 
   if (isDemonstration) {
@@ -180,11 +184,35 @@ export default function MultiStationDispatchPanel({
           {onCreateDispatchPlan && (
             <form
               className="fl-dispatch-form"
+              noValidate
               onSubmit={(e) => {
                 e.preventDefault()
+                setFormError(null)
+                const hasRow = incidentRow !== ''
+                const hasCol = incidentCol !== ''
+                if (hasRow || hasCol) {
+                  const r = Number(incidentRow)
+                  const c = Number(incidentCol)
+                  if (
+                    !hasRow ||
+                    !hasCol ||
+                    !Number.isInteger(r) ||
+                    !Number.isInteger(c) ||
+                    r < 0 ||
+                    r > 63 ||
+                    c < 0 ||
+                    c > 63
+                  ) {
+                    setFormError('Incident row and column must be integers between 0 and 63.')
+                    return
+                  }
+                }
                 onCreateDispatchPlan({
                   personnel_required: Number(personnelRequired) || 1,
                   incident_severity: incidentSeverity,
+                  incident_row: hasRow ? Number(incidentRow) : undefined,
+                  incident_col: hasCol ? Number(incidentCol) : undefined,
+                  selectedAlert,
                 })
               }}
             >
@@ -214,6 +242,34 @@ export default function MultiStationDispatchPanel({
                   <option value="LOW">LOW</option>
                 </select>
               </label>
+              <label className="fl-form-field">
+                <span>Row (0–63)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={63}
+                  placeholder={selectedAlert ? String(selectedAlert.row ?? '') : '0–63'}
+                  value={incidentRow}
+                  onChange={(e) => setIncidentRow(e.target.value)}
+                  className="fl-select-inline coord"
+                  style={{ width: 68 }}
+                  aria-label="Incident row"
+                />
+              </label>
+              <label className="fl-form-field">
+                <span>Col (0–63)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={63}
+                  placeholder={selectedAlert ? String(selectedAlert.col ?? '') : '0–63'}
+                  value={incidentCol}
+                  onChange={(e) => setIncidentCol(e.target.value)}
+                  className="fl-select-inline coord"
+                  style={{ width: 68 }}
+                  aria-label="Incident col"
+                />
+              </label>
               <button
                 type="submit"
                 className="fl-btn primary"
@@ -222,6 +278,12 @@ export default function MultiStationDispatchPanel({
                 {actionPending ? 'Submitting…' : 'Create Dispatch Plan'}
               </button>
             </form>
+          )}
+
+          {formError && (
+            <div className="fl-error-banner" role="alert">
+              {formError}
+            </div>
           )}
 
           {dispatchPlans.length === 0 ? (

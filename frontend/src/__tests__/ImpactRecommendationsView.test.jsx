@@ -34,13 +34,33 @@ describe('ImpactRecommendationsView', () => {
     ).toBeInTheDocument()
 
     const recButtons = screen.getAllByRole('button', {
-      name: /Escalate 6 Reserve Personnel from Kotagiri Outpost/i,
+      name: /Escalate 6 Reserve Personnel from Theppakadu Outpost/i,
     })
     await user.click(recButtons[0])
 
     expect(
       screen.getByText(/Closes personnel gap on Sector Bravo/i)
     ).toBeInTheDocument()
+  })
+
+  it('does not leak demo impact overlays or recommendations into Live Mode', () => {
+    render(
+      <ImpactRecommendationsView
+        riskMatrix={new Uint8Array(4096)}
+        simData={{}}
+        isLiveMode={true}
+        backendConnected={true}
+        liveMeta={{ hasGeographicOrigin: true }}
+        liveRecommendations={[]}
+      />
+    )
+
+    const map = screen.getByTestId('wildfire-map-mock')
+    expect(map).toHaveAttribute('data-actual', '0')
+    expect(map).toHaveAttribute('data-threatened', '0')
+    expect(map).toHaveAttribute('data-predicted', '0')
+    expect(screen.queryByText(/Upper Mudumalai Canopy Crest/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Escalate 6 Reserve Personnel/i)).not.toBeInTheDocument()
   })
 
   it('filters recommendation history by status', async () => {

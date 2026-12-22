@@ -48,8 +48,8 @@ export default function DispatchAlertsView({
   onAllocateResources,
 }) {
   const activeAlerts = isLiveMode ? liveAlerts : DEMO_FIREFIGHTER_ALERTS
-  const [selectedAlertId, setSelectedAlertId] = useState(
-    DEMO_FIREFIGHTER_ALERTS[0]?.alert_id || null
+  const [selectedAlertId, setSelectedAlertId] = useState(() =>
+    isLiveMode ? null : DEMO_FIREFIGHTER_ALERTS[0]?.alert_id || null
   )
   const [focusTarget, setFocusTarget] = useState(null)
   const [showAlertsLayer, setShowAlertsLayer] = useState(true)
@@ -57,18 +57,25 @@ export default function DispatchAlertsView({
 
   const useSchematic = isLiveMode && !liveMeta?.hasGeographicOrigin
 
+  const selectedAlert = useMemo(
+    () => activeAlerts.find((a) => a.alert_id === selectedAlertId) || null,
+    [activeAlerts, selectedAlertId]
+  )
+
   const safetyOverlays = useMemo(
     () => ({
-      alerts: showAlertsLayer ? DEMO_FIREFIGHTER_ALERTS : [],
-      stations: showStationsLayer ? DEMO_STATIONS : [],
-      selectedAlertId,
+      alerts: showAlertsLayer ? (isLiveMode ? liveAlerts : DEMO_FIREFIGHTER_ALERTS) : [],
+      stations: showStationsLayer ? (isLiveMode ? liveStations : DEMO_STATIONS) : [],
+      selectedAlertId: selectedAlert?.alert_id || null,
     }),
-    [showAlertsLayer, showStationsLayer, selectedAlertId]
+    [showAlertsLayer, showStationsLayer, isLiveMode, liveAlerts, liveStations, selectedAlert]
   )
 
   const handleSelectAlert = (alert) => {
     setSelectedAlertId(alert.alert_id)
-    setFocusTarget(cellToLatLng(alert.row, alert.col))
+    if (!useSchematic && Number.isInteger(alert?.row) && Number.isInteger(alert?.col)) {
+      setFocusTarget(cellToLatLng(alert.row, alert.col))
+    }
   }
 
   const handleSelectAssignment = (assignment) => {
@@ -177,8 +184,9 @@ export default function DispatchAlertsView({
         />
 
         <MultiStationDispatchPanel
-          dispatch={DEMO_DISPATCH_SUMMARY}
+          dispatch={isLiveMode ? null : DEMO_DISPATCH_SUMMARY}
           isDemonstration={!isLiveMode}
+          selectedAlert={isLiveMode ? selectedAlert : null}
           stations={liveStations}
           dispatchPlans={liveDispatchPlans}
           loading={isLiveMode ? dispatchLoading : false}
@@ -190,8 +198,8 @@ export default function DispatchAlertsView({
 
         <PersonnelAssignmentTable
           assignments={isLiveMode ? liveUnits : DEMO_DISPATCH_SUMMARY.assignments}
-          totalAssignedPersonnel={DEMO_DISPATCH_SUMMARY.personnel_assigned}
-          stationCount={DEMO_DISPATCH_SUMMARY.supporting_stations.length}
+          totalAssignedPersonnel={isLiveMode ? null : DEMO_DISPATCH_SUMMARY.personnel_assigned}
+          stationCount={isLiveMode ? liveStations.length : DEMO_DISPATCH_SUMMARY.supporting_stations.length}
           isDemonstration={!isLiveMode}
           onSelectAssignment={!isLiveMode ? handleSelectAssignment : undefined}
           onAllocateResources={isLiveMode ? onAllocateResources : undefined}

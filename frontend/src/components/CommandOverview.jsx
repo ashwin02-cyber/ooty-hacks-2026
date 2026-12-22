@@ -23,6 +23,8 @@ export default function CommandOverview({
   isLiveMode = false,
   liveMeta = null,
   liveSimStatus = null,
+  liveUnits = [],
+  liveBackendImpact = null,
   liveError = null,
   simActionPending = false,
   onStartLiveSim,
@@ -33,7 +35,9 @@ export default function CommandOverview({
   onSetTimestep,
   onOpenMap,
 }) {
-  const [selectedSectorId, setSelectedSectorId] = useState('SEC-01')
+  const [selectedSectorId, setSelectedSectorId] = useState(() =>
+    isLiveMode ? null : 'SEC-01'
+  )
   const [focusTarget, setFocusTarget] = useState(null)
 
   const useSchematic = isLiveMode && !liveMeta?.hasGeographicOrigin
@@ -47,15 +51,36 @@ export default function CommandOverview({
     areaHectares: 0,
     containmentPct: 0,
   }
-  const sectors = Array.isArray(DEMO_FIRE_ZONES) ? DEMO_FIRE_ZONES : []
-  const units = Array.isArray(DEMO_RESPONSE_UNITS) ? DEMO_RESPONSE_UNITS : []
+  const sectors = isLiveMode
+    ? Array.isArray(liveBackendImpact?.all_regions)
+      ? liveBackendImpact.all_regions
+      : []
+    : Array.isArray(DEMO_FIRE_ZONES)
+      ? DEMO_FIRE_ZONES
+      : []
+  const units = isLiveMode
+    ? Array.isArray(liveUnits)
+      ? liveUnits
+      : []
+    : Array.isArray(DEMO_RESPONSE_UNITS)
+      ? DEMO_RESPONSE_UNITS
+      : []
 
-  const deployedCount = units.filter((u) => u.status !== 'STAGING').length
-  const totalPersonnel = units.reduce((acc, u) => acc + u.crew, 0)
+  const deployedCount = units.filter((u) => {
+    const st = String(u.status || '').toUpperCase()
+    return st !== 'STAGING' && st !== 'AVAILABLE'
+  }).length
+  const totalPersonnel = units.reduce(
+    (acc, u) => acc + (u.crew ?? u.personnel_count ?? 0),
+    0
+  )
 
   const handleSelectSector = (zone) => {
-    setSelectedSectorId(zone.id)
-    setFocusTarget(cellToLatLng(zone.centerCell[0], zone.centerCell[1]))
+    const id = zone.id || zone.zone_id
+    setSelectedSectorId(id)
+    if (!useSchematic && Array.isArray(zone.centerCell)) {
+      setFocusTarget(cellToLatLng(zone.centerCell[0], zone.centerCell[1]))
+    }
   }
 
   return (
@@ -76,6 +101,7 @@ export default function CommandOverview({
                 layers={OVERVIEW_LAYERS}
                 focusTarget={focusTarget}
                 zoom={13}
+                units={isLiveMode ? units : DEMO_RESPONSE_UNITS}
               />
             )}
           </div>
@@ -182,7 +208,13 @@ export default function CommandOverview({
           )}
           <dl className="incident-meta-grid">
             <dt>Weather</dt>
-            <dd>{isLiveMode ? 'Backend synthetic env (9.5 m/s @ 80°)' : '31 km/h ENE · RH 26% (Demo)'}</dd>
+            <dd>
+              {isLiveMode
+                ? liveSimStatus?.wind_speed != null
+                  ? `Synthetic env (${liveSimStatus.wind_speed} m/s @ ${liveSimStatus.wind_direction_deg ?? '—'}°)`
+                  : 'Live synthetic env (telemetry unavailable)'
+                : '31 km/h ENE · RH 26% (Demo)'}
+            </dd>
             <dt>Grid</dt>
             <dd>64 × 64 cells · 100 m resolution</dd>
             <dt>Data source</dt>
@@ -256,25 +288,33 @@ export default function CommandOverview({
             </thead>
             <tbody>
               {sectors.map((zone) => {
+                const zoneId = zone.id || zone.zone_id
+                const zoneName = zone.name || zone.zone_name || zoneId
+                const riskLevel = (zone.risk || zone.severity || 'Moderate').toLowerCase()
                 const riskColor =
-                  zone.risk === 'Critical'
+                  riskLevel === 'critical'
                     ? '#c4372d'
-                    : zone.risk === 'High'
+                    : riskLevel === 'high'
                       ? '#b86e18'
-                      : zone.risk === 'Moderate'
+                      : riskLevel === 'moderate'
                         ? '#7b6f2b'
                         : '#27734f'
+                const areaHa = zone.areaHa ?? zone.affected_area_hectares ?? zone.burning_cells
                 return (
                   <tr
-                    key={zone.id}
-                    className={`clickable ${selectedSectorId === zone.id ? 'selected' : ''}`}
+                    key={zoneId}
+                    className={`clickable ${selectedSectorId === zoneId ? 'selected' : ''}`}
                     onClick={() => handleSelectSector(zone)}
                   >
-                    <td className="cell-title">{zone.name}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{zone.spreadRate}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{zone.areaHa} ha</td>
+                    <td className="cell-title">{zoneName}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {zone.spreadRate ?? (zone.severity ? String(zone.severity).toUpperCase() : '—')}
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {areaHa != null ? `${areaHa} ha` : '—'}
+                    </td>
                     <td style={{ textAlign: 'right', color: riskColor, fontWeight: 600, whiteSpace: 'nowrap' }}>
-                      {zone.containment}%
+                      {zone.containment != null ? `${zone.containment}%` : '—'}
                     </td>
                   </tr>
                 )
@@ -310,24 +350,29 @@ export default function CommandOverview({
             </thead>
             <tbody>
               {units.map((unit) => {
+                const unitId = unit.id || unit.unit_id
+                const unitName = unit.callsign || unit.unit_name || unitId
+                const rawStatus = String(unit.status || '').toUpperCase()
                 const statusColor =
-                  unit.status === 'AIRBORNE'
+                  rawStatus === 'AIRBORNE'
                     ? '#b86e18'
-                    : unit.status === 'STAGING'
+                    : rawStatus === 'STAGING' || rawStatus === 'AVAILABLE'
                       ? '#6c7470'
                       : '#27734f'
                 return (
-                  <tr key={unit.id}>
-                    <td className="cell-title" style={{ whiteSpace: 'nowrap' }}>{unit.callsign}</td>
-                    <td>{unit.task}</td>
+                  <tr key={unitId}>
+                    <td className="cell-title" style={{ whiteSpace: 'nowrap' }}>{unitName}</td>
+                    <td>{unit.task || unit.unit_type || '—'}</td>
                     <td style={{ color: statusColor, fontWeight: 500, whiteSpace: 'nowrap' }}>
-                      {unit.status === 'AIRBORNE'
+                      {rawStatus === 'AIRBORNE'
                         ? 'Airborne'
-                        : unit.status === 'STAGING'
+                        : rawStatus === 'STAGING'
                           ? 'Staging'
-                          : 'Deployed'}
+                          : unit.status || 'Deployed'}
                     </td>
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{unit.sector}</td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      {unit.sector || unit.station_id || '—'}
+                    </td>
                   </tr>
                 )
               })}

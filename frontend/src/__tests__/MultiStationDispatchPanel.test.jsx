@@ -55,6 +55,9 @@ describe('MultiStationDispatchPanel (Live Mode)', () => {
     expect(onCreate).toHaveBeenCalledWith({
       personnel_required: 12,
       incident_severity: 'HIGH',
+      incident_row: undefined,
+      incident_col: undefined,
+      selectedAlert: null,
     })
 
     // First click opens confirmation; does not call onApprove yet
@@ -63,6 +66,41 @@ describe('MultiStationDispatchPanel (Live Mode)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Confirm Approve' }))
     expect(onApprove).toHaveBeenCalledWith('DSP-100', 'approve')
+  })
+
+  it('validates explicit incident coordinates and passes selectedAlert when provided', async () => {
+    const user = userEvent.setup()
+    const onCreate = vi.fn()
+
+    render(
+      <MultiStationDispatchPanel
+        isDemonstration={false}
+        stations={[]}
+        dispatchPlans={[]}
+        selectedAlert={{ alert_id: 'ALT-1', row: 14, col: 22 }}
+        onCreateDispatchPlan={onCreate}
+      />
+    )
+
+    const rowInput = screen.getByLabelText('Incident row')
+    const colInput = screen.getByLabelText('Incident col')
+
+    await user.type(rowInput, '70')
+    await user.type(colInput, '10')
+    await user.click(screen.getByRole('button', { name: 'Create Dispatch Plan' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/integers between 0 and 63/i)
+    expect(onCreate).not.toHaveBeenCalled()
+
+    await user.clear(rowInput)
+    await user.type(rowInput, '18')
+    await user.click(screen.getByRole('button', { name: 'Create Dispatch Plan' }))
+    expect(onCreate).toHaveBeenCalledWith({
+      personnel_required: 12,
+      incident_severity: 'HIGH',
+      incident_row: 18,
+      incident_col: 10,
+      selectedAlert: { alert_id: 'ALT-1', row: 14, col: 22 },
+    })
   })
 
   it('renders loading, empty, and error states cleanly', () => {

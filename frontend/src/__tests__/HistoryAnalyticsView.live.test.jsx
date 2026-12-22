@@ -23,8 +23,8 @@ describe('HistoryAnalyticsView (Live vs Demo Mode)', () => {
           containment_time_minutes: null,
           resource_consumed: 40,
           history: [
-            { step: 0, burning_cells: 1, burned_area_hectares: 0 },
-            { step: 1, burning_cells: 3, burned_area_hectares: 1 },
+            { step: 0, total_burning_cells: 1, total_burned_area_hectares: 0 },
+            { step: 1, total_burning_cells: 3, total_burned_area_hectares: 1 },
           ],
         }}
         evaluations={[
@@ -56,5 +56,31 @@ describe('HistoryAnalyticsView (Live vs Demo Mode)', () => {
     render(<HistoryAnalyticsView isLiveMode={false} />)
     expect(screen.getByText('Demonstration dataset · 100 m grid')).toBeInTheDocument()
     expect(screen.getByText('Baseline vs. Intervention Spread')).toBeInTheDocument()
+  })
+
+  it('handles empty history and missing optional fields safely in Live Mode without legacy field fallback', () => {
+    render(
+      <HistoryAnalyticsView
+        isLiveMode={true}
+        backendConnected={true}
+        liveMetrics={{
+          simulation_id: 'SIM-LIVE-2',
+          current_step: 0,
+          elapsed_minutes: 0,
+          total_burning_cells: 0,
+          total_burned_cells: 0,
+          total_burned_area_hectares: 0,
+          suppressed_cells: 0,
+          containment_time_minutes: null,
+          resource_consumed: 0,
+          history: [],
+        }}
+        evaluations={[]}
+      />
+    )
+    expect(screen.getByText('LIVE BACKEND')).toBeInTheDocument()
+    expect(screen.getByText('Simulation Metrics History')).toBeInTheDocument()
+    expect(screen.getByText('No simulation metrics history recorded yet.')).toBeInTheDocument()
+    expect(screen.getByText('0 ha')).toBeInTheDocument()
   })
 })
