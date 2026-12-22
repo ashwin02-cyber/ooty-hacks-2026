@@ -150,6 +150,15 @@ describe('FIRELINE Regression Corrections', () => {
         expect.objectContaining({ personnel_required: 1 })
       )
     )
+
+    await user.clear(input)
+    await user.type(input, '500')
+    await user.click(screen.getByRole('button', { name: 'Create Dispatch Plan' }))
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ personnel_required: 500 })
+      )
+    )
   })
 
   it('validates grid coordinates and displays live overlay counts and partial API errors', () => {
@@ -157,6 +166,7 @@ describe('FIRELINE Regression Corrections', () => {
     expect(isValidGridCoordinate(-1, 10)).toBe(false)
     expect(isValidGridCoordinate(64, 10)).toBe(false)
     expect(isValidGridCoordinate(10.5, 10)).toBe(false)
+    expect(isValidGridCoordinate(Number.NaN, 0)).toBe(false)
 
     render(
       <DispatchAlertsView

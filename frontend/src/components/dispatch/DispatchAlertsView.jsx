@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { cellToLatLng } from '../../data/demoWildfireData'
+import { isValidGridCoordinate } from '../../api/adapters'
 import {
   DEMO_DISPATCH_SUMMARY,
   DEMO_FIREFIGHTER_ALERTS,
@@ -75,28 +76,13 @@ export default function DispatchAlertsView({
 
   const handleSelectAlert = (alert) => {
     setSelectedAlertId(alert.alert_id)
-    if (
-      !useSchematic &&
-      Number.isInteger(alert?.row) &&
-      Number.isInteger(alert?.col) &&
-      alert.row >= 0 &&
-      alert.row < 64 &&
-      alert.col >= 0 &&
-      alert.col < 64
-    ) {
+    if (!useSchematic && isValidGridCoordinate(alert?.row, alert?.col)) {
       setFocusTarget(cellToLatLng(alert.row, alert.col))
     }
   }
 
   const handleSelectAssignment = (assignment) => {
-    if (
-      Number.isInteger(assignment?.row) &&
-      Number.isInteger(assignment?.col) &&
-      assignment.row >= 0 &&
-      assignment.row < 64 &&
-      assignment.col >= 0 &&
-      assignment.col < 64
-    ) {
+    if (isValidGridCoordinate(assignment?.row, assignment?.col)) {
       setFocusTarget(cellToLatLng(assignment.row, assignment.col))
     }
   }

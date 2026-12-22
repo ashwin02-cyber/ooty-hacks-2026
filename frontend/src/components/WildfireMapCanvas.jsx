@@ -10,6 +10,7 @@ import {
   cellToBounds,
   cellToLatLng,
 } from '../data/demoWildfireData'
+import { isValidGridCoordinate } from '../api/adapters'
 
 function createUnitIcon(unit) {
   const isAir = unit.status === 'AIRBORNE'
@@ -361,15 +362,7 @@ export default function WildfireMapCanvas({
           })}
 
       {safetyOverlays?.stations
-        ?.filter(
-          (station) =>
-            Number.isInteger(station.row) &&
-            Number.isInteger(station.col) &&
-            station.row >= 0 &&
-            station.row < 64 &&
-            station.col >= 0 &&
-            station.col < 64
-        )
+        ?.filter((station) => isValidGridCoordinate(station.row, station.col))
         .map((station) => (
         <CircleMarker
           key={station.station_id}
@@ -389,15 +382,7 @@ export default function WildfireMapCanvas({
       ))}
 
       {safetyOverlays?.alerts
-        ?.filter(
-          (alert) =>
-            Number.isInteger(alert.row) &&
-            Number.isInteger(alert.col) &&
-            alert.row >= 0 &&
-            alert.row < 64 &&
-            alert.col >= 0 &&
-            alert.col < 64
-        )
+        ?.filter((alert) => isValidGridCoordinate(alert.row, alert.col))
         .map((alert) => {
         const isSelected = safetyOverlays.selectedAlertId === alert.alert_id
         const sevColor =
