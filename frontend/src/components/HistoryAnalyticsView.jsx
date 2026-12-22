@@ -34,6 +34,7 @@ export default function HistoryAnalyticsView({
   isLiveMode = false,
   backendConnected = false,
   liveMetrics = null,
+  metricsError = null,
   evaluations = [],
   evalLoading = false,
   evalError = null,
@@ -105,6 +106,12 @@ export default function HistoryAnalyticsView({
             backendConnected={backendConnected}
             incompleteNotice="Displaying real backend metrics and evaluation runs on synthetic demo terrain."
           />
+
+          {metricsError && (
+            <div className="fl-error-banner" role="alert" style={{ marginTop: 10 }}>
+              {metricsError}
+            </div>
+          )}
 
           <section className="analytics-lead" style={{ marginTop: 14 }}>
             <div className="chart-section">

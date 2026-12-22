@@ -234,7 +234,11 @@ export default function CommandOverview({
           </div>
 
           <div className="situation-lead">
-            <span className="situation-area">{metrics.areaHectares} ha affected</span>
+            <span className="situation-area">
+              {metrics.areaHectares != null
+                ? `${metrics.areaHectares} ha affected`
+                : 'Area unavailable'}
+            </span>
             <span
               className="situation-contain"
               title="Containment = contained cells / (contained + active fire front cells)"
@@ -254,17 +258,25 @@ export default function CommandOverview({
             <div>
               <span className="situation-kv-label">Active fire</span>
               <span className="situation-kv-val" style={{ color: '#c4372d' }}>
-                {metrics.activeCells} cells · {metrics.activeCells} ha
+                {metrics.activeAreaHectares != null
+                  ? `${metrics.activeCells} cells · ${metrics.activeAreaHectares} ha`
+                  : `${metrics.activeCells} cells`}
               </span>
             </div>
             <div>
               <span className="situation-kv-label">Burned area</span>
-              <span className="situation-kv-val">{metrics.burnedCells} ha</span>
+              <span className="situation-kv-val">
+                {metrics.burnedAreaHectares != null
+                  ? `${metrics.burnedCells} cells · ${metrics.burnedAreaHectares} ha`
+                  : `${metrics.burnedCells} cells`}
+              </span>
             </div>
             <div>
               <span className="situation-kv-label">Predicted spread</span>
               <span className="situation-kv-val" style={{ color: '#b86e18' }}>
-                +{metrics.predictedCells} ha
+                {metrics.predictedAreaHectares != null
+                  ? `+${metrics.predictedCells} cells · +${metrics.predictedAreaHectares} ha`
+                  : `+${metrics.predictedCells} cells`}
               </span>
             </div>
           </div>

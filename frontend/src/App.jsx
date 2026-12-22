@@ -92,13 +92,18 @@ function App() {
   const [recsError, setRecsError] = useState(null)
   const [recUpdatePendingId, setRecUpdatePendingId] = useState(null)
   const [liveUnits, setLiveUnits] = useState([])
+  const [unitsError, setUnitsError] = useState(null)
   const [liveStations, setLiveStations] = useState([])
+  const [stationsError, setStationsError] = useState(null)
   const [liveDispatchPlans, setLiveDispatchPlans] = useState([])
   const [dispatchLoading, setDispatchLoading] = useState(false)
   const [dispatchError, setDispatchError] = useState(null)
   const [dispatchActionPending, setDispatchActionPending] = useState(false)
   const [liveAllocationPlan, setLiveAllocationPlan] = useState(null)
   const [liveMetrics, setLiveMetrics] = useState(null)
+  const [metricsError, setMetricsError] = useState(null)
+  const opsRequestSeqRef = useRef(0)
+  const activeSimIdRef = useRef(null)
   const [evaluations, setEvaluations] = useState([])
   const [evalLoading, setEvalLoading] = useState(false)
   const [evalError, setEvalError] = useState(null)
@@ -179,12 +184,16 @@ function App() {
   }, [runHealthCheck])
 
   const refreshLiveOperationalData = useCallback(async (simId) => {
+    const reqId = ++opsRequestSeqRef.current
     setAlertsLoading(true)
     setRecsLoading(true)
     setDispatchLoading(true)
     setAlertsError(null)
     setRecsError(null)
     setDispatchError(null)
+    setUnitsError(null)
+    setStationsError(null)
+    setMetricsError(null)
 
     const [alertsResult, recsResult, unitsResult, stationsResult, dispatchResult, metricsResult] =
       await Promise.allSettled([
@@ -195,6 +204,10 @@ function App() {
         getSimulationDispatch(simId),
         getSimulationMetrics(simId),
       ])
+
+    if (opsRequestSeqRef.current !== reqId || activeSimIdRef.current !== simId) {
+      return
+    }
 
     if (alertsResult.status === 'fulfilled') {
       setLiveAlerts(adaptBackendAlerts(alertsResult.value))
@@ -212,9 +225,13 @@ function App() {
 
     if (unitsResult.status === 'fulfilled') {
       setLiveUnits(adaptBackendUnits(unitsResult.value))
+    } else {
+      setUnitsError(unitsResult.reason?.message || 'Failed to load units')
     }
     if (stationsResult.status === 'fulfilled') {
       setLiveStations(adaptBackendStations(stationsResult.value))
+    } else {
+      setStationsError(stationsResult.reason?.message || 'Failed to load stations')
     }
     if (dispatchResult.status === 'fulfilled') {
       setLiveDispatchPlans(adaptBackendDispatchPlans(dispatchResult.value))
@@ -225,6 +242,8 @@ function App() {
 
     if (metricsResult.status === 'fulfilled') {
       setLiveMetrics(metricsResult.value)
+    } else {
+      setMetricsError(metricsResult.reason?.message || 'Failed to load metrics')
     }
   }, [])
 
@@ -261,12 +280,18 @@ function App() {
         adapted.spreadProb,
         adapted.containmentMask
       )
+      const effectiveSimId = created?.simulation_id || simId
+      activeSimIdRef.current = effectiveSimId
+      opsRequestSeqRef.current += 1
       setLiveGrid({ ...adapted, metrics: mergedMetrics })
       setLiveSimStatus(created)
       setLiveAiExposure(adaptAiExposureAssessments(null, created.current_step ?? 0))
       setLiveAiImpact(adaptAiRegionalImpact(null, created.current_step ?? 0))
       setLiveBackendImpact(null)
       setImpactError(null)
+      setUnitsError(null)
+      setStationsError(null)
+      setMetricsError(null)
       setLiveAlerts([])
       setLiveRecommendations([])
       setLiveUnits([])
@@ -277,13 +302,19 @@ function App() {
       setDataMode('live')
 
       try {
-        const impactRes = await getSimulationImpact(simId)
-        setLiveBackendImpact(adaptBackendImpactAssessment(impactRes))
+        const impactRes = await getSimulationImpact(effectiveSimId)
+        if (activeSimIdRef.current === effectiveSimId) {
+          setLiveBackendImpact(adaptBackendImpactAssessment(impactRes))
+        }
       } catch (impactErr) {
-        setImpactError(impactErr?.message || 'Failed to fetch initial regional impact')
+        if (activeSimIdRef.current === effectiveSimId) {
+          setImpactError(impactErr?.message || 'Failed to fetch initial regional impact')
+        }
       }
-      await refreshLiveOperationalData(simId)
-      await refreshEvaluations()
+      if (activeSimIdRef.current === effectiveSimId) {
+        await refreshLiveOperationalData(effectiveSimId)
+        await refreshEvaluations()
+      }
     } catch (err) {
       setLiveError(err?.message || 'Failed to create live backend simulation')
     } finally {
@@ -294,12 +325,17 @@ function App() {
   }, [refreshLiveOperationalData, refreshEvaluations])
 
   const handleSwitchToDemo = useCallback(() => {
+    activeSimIdRef.current = null
+    opsRequestSeqRef.current += 1
     setDataMode('demo')
     setLiveError(null)
     setImpactError(null)
     setAlertsError(null)
     setRecsError(null)
     setDispatchError(null)
+    setUnitsError(null)
+    setStationsError(null)
+    setMetricsError(null)
     setEvalError(null)
   }, [])
 
@@ -330,6 +366,7 @@ function App() {
       if (!wasRunning && !stepRes.is_completed) {
         await pauseSimulation(simId)
       }
+      if (activeSimIdRef.current !== simId) return
       setLiveGrid((prev) => (prev ? applyChangedCells(prev, stepRes) : prev))
       setLiveAiExposure(adaptAiExposureAssessments(stepRes.ai_assessments, stepRes.current_step ?? 0))
       setLiveAiImpact(adaptAiRegionalImpact(stepRes.ai_assessments, stepRes.current_step ?? 0))
@@ -352,6 +389,7 @@ function App() {
       )
       await refreshLiveOperationalData(simId)
     } catch (err) {
+      if (activeSimIdRef.current !== simId) return
       setLiveError(
         err?.status === 404
           ? 'Simulation session not found on backend (404). Create a new live simulation or switch to Demo Mode.'
@@ -427,14 +465,18 @@ function App() {
     setSimActionPending(true)
     setLiveError(null)
     try {
-      const resetStatus = await resetSimulation(liveSimStatus.simulation_id)
-      const gridRes = await getSimulationGrid(liveSimStatus.simulation_id)
+      const simId = liveSimStatus.simulation_id
+      opsRequestSeqRef.current += 1
+      const resetStatus = await resetSimulation(simId)
+      const gridRes = await getSimulationGrid(simId)
+      if (activeSimIdRef.current !== simId) return
       const adapted = adaptGridSnapshot(gridRes)
       const mergedMetrics = adaptFireMetrics(
         resetStatus.fire_metrics,
         adapted.state,
         adapted.spreadProb,
-        adapted.containmentMask
+        adapted.containmentMask,
+        adapted.meta?.cellSizeMeters ?? null
       )
       setLiveGrid({ ...adapted, metrics: mergedMetrics })
       setLiveSimStatus(resetStatus)
@@ -442,6 +484,9 @@ function App() {
       setLiveAiImpact(adaptAiRegionalImpact(null, resetStatus.current_step ?? 0))
       setLiveBackendImpact(null)
       setImpactError(null)
+      setUnitsError(null)
+      setStationsError(null)
+      setMetricsError(null)
       setLiveAlerts([])
       setLiveRecommendations([])
       setLiveUnits([])
@@ -451,12 +496,18 @@ function App() {
       setLiveMetrics(null)
 
       try {
-        const impactRes = await getSimulationImpact(liveSimStatus.simulation_id)
-        setLiveBackendImpact(adaptBackendImpactAssessment(impactRes))
+        const impactRes = await getSimulationImpact(simId)
+        if (activeSimIdRef.current === simId) {
+          setLiveBackendImpact(adaptBackendImpactAssessment(impactRes))
+        }
       } catch (impactErr) {
-        setImpactError(impactErr?.message || 'Failed to refresh regional impact after reset')
+        if (activeSimIdRef.current === simId) {
+          setImpactError(impactErr?.message || 'Failed to refresh regional impact after reset')
+        }
       }
-      await refreshLiveOperationalData(liveSimStatus.simulation_id)
+      if (activeSimIdRef.current === simId) {
+        await refreshLiveOperationalData(simId)
+      }
     } catch (err) {
       setLiveError(
         err?.status === 404
@@ -806,7 +857,9 @@ function App() {
               onEvaluateAlerts={handleEvaluateAlerts}
               evaluatingAlerts={evaluatingAlerts}
               liveUnits={liveUnits}
+              unitsError={unitsError}
               liveStations={liveStations}
+              stationsError={stationsError}
               liveDispatchPlans={liveDispatchPlans}
               dispatchLoading={dispatchLoading}
               dispatchError={dispatchError}
@@ -844,6 +897,7 @@ function App() {
               isLiveMode={isLiveMode}
               backendConnected={healthStatus === 'online' && networkOnline}
               liveMetrics={liveMetrics}
+              metricsError={metricsError}
               evaluations={evaluations}
               evalLoading={evalLoading}
               evalError={evalError}

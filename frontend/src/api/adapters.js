@@ -53,9 +53,45 @@ export function hasValidGeographicOrigin(metadata) {
 }
 
 /**
- * Normalize backend `fire_metrics` into UI metrics without fabricating values.
+ * Validate integer grid coordinates inside the 64×64 simulation bounds.
  */
-export function adaptFireMetrics(fireMetrics, stateArray = null, spreadProbArray = null, containmentMask = null) {
+export function isValidGridCoordinate(row, col) {
+  return (
+    Number.isInteger(row) &&
+    Number.isInteger(col) &&
+    row >= 0 &&
+    row < GRID_SIZE &&
+    col >= 0 &&
+    col < GRID_SIZE
+  )
+}
+
+/**
+ * Compute single-cell area in hectares from `cell_size_meters`.
+ * Returns `null` when metadata is missing, non-finite, or <= 0.
+ */
+export function computeCellAreaHectares(cellSizeMeters) {
+  if (
+    typeof cellSizeMeters !== 'number' ||
+    !Number.isFinite(cellSizeMeters) ||
+    cellSizeMeters <= 0
+  ) {
+    return null
+  }
+  return (cellSizeMeters * cellSizeMeters) / 10000
+}
+
+/**
+ * Normalize backend `fire_metrics` into UI metrics without fabricating values.
+ * Backend `total_burned_area_hectares` counts ONLY burned cells (not active burning cells).
+ */
+export function adaptFireMetrics(
+  fireMetrics,
+  stateArray = null,
+  spreadProbArray = null,
+  containmentMask = null,
+  cellSizeMeters = null
+) {
   const m = fireMetrics || {}
   let activeCells = typeof m.total_burning_cells === 'number' ? m.total_burning_cells : 0
   let burnedCells = typeof m.total_burned_cells === 'number' ? m.total_burned_cells : 0
@@ -83,10 +119,36 @@ export function adaptFireMetrics(fireMetrics, stateArray = null, spreadProbArray
     predictedCells = p
   }
 
+  const effectiveCellSizeMeters =
+    computeCellAreaHectares(cellSizeMeters) !== null
+      ? cellSizeMeters
+      : computeCellAreaHectares(m.cell_size_meters) !== null
+        ? m.cell_size_meters
+        : null
+  const cellAreaHectares = computeCellAreaHectares(effectiveCellSizeMeters)
+
+  const activeAreaHectares =
+    cellAreaHectares !== null
+      ? Math.round(activeCells * cellAreaHectares * 100) / 100
+      : null
+
+  const burnedAreaHectares =
+    typeof m.total_burned_area_hectares === 'number' &&
+    Number.isFinite(m.total_burned_area_hectares)
+      ? Math.round(m.total_burned_area_hectares * 100) / 100
+      : cellAreaHectares !== null
+        ? Math.round(burnedCells * cellAreaHectares * 100) / 100
+        : null
+
+  const predictedAreaHectares =
+    cellAreaHectares !== null
+      ? Math.round(predictedCells * cellAreaHectares * 100) / 100
+      : null
+
   const areaHectares =
-    typeof m.total_burned_area_hectares === 'number'
-      ? Math.round((m.total_burned_area_hectares + activeCells) * 10) / 10
-      : activeCells + burnedCells
+    burnedAreaHectares !== null && activeAreaHectares !== null
+      ? Math.round((burnedAreaHectares + activeAreaHectares) * 100) / 100
+      : null
 
   const containmentDenominator = containedCells + activeCells
   const containmentPct =
@@ -99,6 +161,11 @@ export function adaptFireMetrics(fireMetrics, stateArray = null, spreadProbArray
     burnedCells,
     containedCells,
     predictedCells,
+    cellSizeMeters: effectiveCellSizeMeters,
+    cellAreaHectares,
+    activeAreaHectares,
+    burnedAreaHectares,
+    predictedAreaHectares,
     areaHectares,
     containmentPct,
     containmentDenominator,
@@ -145,7 +212,13 @@ export function adaptGridSnapshot(gridResponse) {
     cellDetails[idx] = cell
   }
 
-  const metrics = adaptFireMetrics(null, state, spreadProb, containmentMask)
+  const cellSizeMeters =
+    computeCellAreaHectares(gridResponse.metadata?.cell_size_meters) !== null
+      ? gridResponse.metadata.cell_size_meters
+      : computeCellAreaHectares(gridResponse.cell_size_meters) !== null
+        ? gridResponse.cell_size_meters
+        : null
+  const metrics = adaptFireMetrics(null, state, spreadProb, containmentMask, cellSizeMeters)
 
   return {
     state,
@@ -162,6 +235,7 @@ export function adaptGridSnapshot(gridResponse) {
       dataSource: gridResponse.data_source || 'synthetic_demo',
       isDemo: Boolean(gridResponse.is_demo ?? true),
       metadata: gridResponse.metadata || null,
+      cellSizeMeters,
       hasGeographicOrigin: hasValidGeographicOrigin(gridResponse.metadata),
     },
   }
@@ -211,7 +285,8 @@ export function applyChangedCells(prevGrid, stepResponse) {
     stepResponse?.fire_metrics,
     nextState,
     prevGrid.spreadProb,
-    nextContainment
+    nextContainment,
+    prevGrid.meta?.cellSizeMeters ?? null
   )
 
   return {

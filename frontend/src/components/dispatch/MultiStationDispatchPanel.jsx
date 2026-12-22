@@ -188,6 +188,16 @@ export default function MultiStationDispatchPanel({
               onSubmit={(e) => {
                 e.preventDefault()
                 setFormError(null)
+                const p = Number(personnelRequired)
+                if (
+                  personnelRequired === '' ||
+                  !Number.isInteger(p) ||
+                  p < 1 ||
+                  p > 500
+                ) {
+                  setFormError('Personnel required must be an integer between 1 and 500.')
+                  return
+                }
                 const hasRow = incidentRow !== ''
                 const hasCol = incidentCol !== ''
                 if (hasRow || hasCol) {
@@ -208,7 +218,7 @@ export default function MultiStationDispatchPanel({
                   }
                 }
                 onCreateDispatchPlan({
-                  personnel_required: Number(personnelRequired) || 1,
+                  personnel_required: p,
                   incident_severity: incidentSeverity,
                   incident_row: hasRow ? Number(incidentRow) : undefined,
                   incident_col: hasCol ? Number(incidentCol) : undefined,
@@ -223,7 +233,7 @@ export default function MultiStationDispatchPanel({
                   min={1}
                   max={500}
                   value={personnelRequired}
-                  onChange={(e) => setPersonnelRequired(Number(e.target.value))}
+                  onChange={(e) => setPersonnelRequired(e.target.value)}
                   className="fl-select-inline coord"
                   aria-label="Personnel required"
                 />

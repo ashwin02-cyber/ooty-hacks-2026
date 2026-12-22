@@ -37,7 +37,9 @@ export default function DispatchAlertsView({
   onEvaluateAlerts,
   evaluatingAlerts = false,
   liveUnits = [],
+  unitsError = null,
   liveStations = [],
+  stationsError = null,
   liveDispatchPlans = [],
   dispatchLoading = false,
   dispatchError = null,
@@ -73,13 +75,30 @@ export default function DispatchAlertsView({
 
   const handleSelectAlert = (alert) => {
     setSelectedAlertId(alert.alert_id)
-    if (!useSchematic && Number.isInteger(alert?.row) && Number.isInteger(alert?.col)) {
+    if (
+      !useSchematic &&
+      Number.isInteger(alert?.row) &&
+      Number.isInteger(alert?.col) &&
+      alert.row >= 0 &&
+      alert.row < 64 &&
+      alert.col >= 0 &&
+      alert.col < 64
+    ) {
       setFocusTarget(cellToLatLng(alert.row, alert.col))
     }
   }
 
   const handleSelectAssignment = (assignment) => {
-    setFocusTarget(cellToLatLng(assignment.row, assignment.col))
+    if (
+      Number.isInteger(assignment?.row) &&
+      Number.isInteger(assignment?.col) &&
+      assignment.row >= 0 &&
+      assignment.row < 64 &&
+      assignment.col >= 0 &&
+      assignment.col < 64
+    ) {
+      setFocusTarget(cellToLatLng(assignment.row, assignment.col))
+    }
   }
 
   const hasUnavailableDistance = DEMO_FIREFIGHTER_ALERTS.some(
@@ -125,7 +144,7 @@ export default function DispatchAlertsView({
                     onChange={(e) => setShowAlertsLayer(e.target.checked)}
                   />
                   <span className="swatch" style={{ background: '#c4372d', borderRadius: '50%' }} />
-                  Safety alerts ({DEMO_FIREFIGHTER_ALERTS.length})
+                  Safety alerts ({isLiveMode ? liveAlerts.length : DEMO_FIREFIGHTER_ALERTS.length})
                 </label>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
                   <input
@@ -134,7 +153,7 @@ export default function DispatchAlertsView({
                     onChange={(e) => setShowStationsLayer(e.target.checked)}
                   />
                   <span className="swatch" style={{ background: '#27734f', borderRadius: '50%' }} />
-                  Stations ({DEMO_STATIONS.length})
+                  Stations ({isLiveMode ? liveStations.length : DEMO_STATIONS.length})
                 </label>
               </>
             )}
@@ -161,6 +180,11 @@ export default function DispatchAlertsView({
                   : null
             }
           />
+          {isLiveMode && (unitsError || stationsError) && (
+            <div className="fl-error-banner" role="alert" style={{ marginTop: 8 }}>
+              {[unitsError, stationsError].filter(Boolean).join(' · ')}
+            </div>
+          )}
         </header>
 
         {isLiveMode && (

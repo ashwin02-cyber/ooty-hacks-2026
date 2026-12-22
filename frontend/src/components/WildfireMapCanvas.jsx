@@ -360,7 +360,17 @@ export default function WildfireMapCanvas({
             )
           })}
 
-      {safetyOverlays?.stations?.map((station) => (
+      {safetyOverlays?.stations
+        ?.filter(
+          (station) =>
+            Number.isInteger(station.row) &&
+            Number.isInteger(station.col) &&
+            station.row >= 0 &&
+            station.row < 64 &&
+            station.col >= 0 &&
+            station.col < 64
+        )
+        .map((station) => (
         <CircleMarker
           key={station.station_id}
           center={cellToLatLng(station.row, station.col)}
@@ -378,7 +388,17 @@ export default function WildfireMapCanvas({
         </CircleMarker>
       ))}
 
-      {safetyOverlays?.alerts?.map((alert) => {
+      {safetyOverlays?.alerts
+        ?.filter(
+          (alert) =>
+            Number.isInteger(alert.row) &&
+            Number.isInteger(alert.col) &&
+            alert.row >= 0 &&
+            alert.row < 64 &&
+            alert.col >= 0 &&
+            alert.col < 64
+        )
+        .map((alert) => {
         const isSelected = safetyOverlays.selectedAlertId === alert.alert_id
         const sevColor =
           alert.alert_severity === 'CRITICAL'
