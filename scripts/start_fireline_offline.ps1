@@ -1,4 +1,4 @@
-﻿# FIRELINE + THE BLACKOUT — Offline Local Startup Script
+# FIRELINE + THE BLACKOUT — Offline Local Startup Script
 # Launches Backend (8000), AI Service (8001), and React/Vite Frontend (5173)
 
 $ErrorActionPreference = "Stop"

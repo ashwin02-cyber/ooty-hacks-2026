@@ -1,7 +1,7 @@
 {
-  "model_name": "wildfire_intensity_rf",
-  "model_type": "RandomForestClassifier (scikit-learn)",
-  "trained_at": "2026-12-23T14:00:12.568244+00:00",
+  "selected_model": "rf_balanced_subsample",
+  "selection_criterion": "highest val_macro_f1 on strict 2025 temporal holdout",
+  "trained_at": "2026-12-23T14:11:02.425337+00:00",
   "source_dataset": "E:\\OotyHacks2026\\docs-and-assets\\sample_data\\fire_data\\wildfire_multi_region_dataset.csv",
   "split_strategy": "strict_temporal_holdout (train=2024, val=2025)",
   "train_rows": 7703,
@@ -31,60 +31,278 @@
     "Low",
     "Moderate"
   ],
-  "val_accuracy": 0.4848,
-  "val_macro_f1": 0.3789,
-  "val_weighted_f1": 0.4355,
+  "val_accuracy": 0.4336,
+  "val_macro_f1": 0.425,
+  "val_weighted_f1": 0.4365,
   "confusion_matrix": [
     [
-      258,
-      246,
-      4,
-      204
+      358,
+      235,
+      29,
+      90
     ],
     [
-      73,
-      744,
-      26,
-      1529
+      237,
+      1008,
+      271,
+      856
     ],
     [
-      6,
-      158,
-      49,
-      1023
+      22,
+      255,
+      416,
+      543
     ],
     [
-      31,
-      622,
-      95,
-      2729
+      136,
+      1036,
+      706,
+      1599
     ]
   ],
   "per_class": {
     "Extreme": {
-      "precision": 0.7011,
-      "recall": 0.3624,
-      "f1_score": 0.4778,
+      "precision": 0.4754,
+      "recall": 0.5028,
+      "f1_score": 0.4887,
       "support": 712
     },
     "High": {
-      "precision": 0.4203,
-      "recall": 0.3137,
-      "f1_score": 0.3592,
+      "precision": 0.3978,
+      "recall": 0.425,
+      "f1_score": 0.4109,
       "support": 2372
     },
     "Low": {
-      "precision": 0.2816,
-      "recall": 0.0396,
-      "f1_score": 0.0695,
+      "precision": 0.2925,
+      "recall": 0.3366,
+      "f1_score": 0.313,
       "support": 1236
     },
     "Moderate": {
-      "precision": 0.4975,
-      "recall": 0.7849,
-      "f1_score": 0.609,
+      "precision": 0.5178,
+      "recall": 0.4599,
+      "f1_score": 0.4871,
       "support": 3477
     }
   },
+  "top_features": [
+    {
+      "feature": "num__brightness_k",
+      "importance": 0.2762
+    },
+    {
+      "feature": "num__vpd_kpa",
+      "importance": 0.0801
+    },
+    {
+      "feature": "num__temp_humidity_ratio",
+      "importance": 0.0796
+    },
+    {
+      "feature": "num__humidity_pct",
+      "importance": 0.0775
+    },
+    {
+      "feature": "num__precip_mm",
+      "importance": 0.0764
+    },
+    {
+      "feature": "num__wind_max_kmh",
+      "importance": 0.0752
+    },
+    {
+      "feature": "num__temp_max_c",
+      "importance": 0.0721
+    },
+    {
+      "feature": "cat__region_South_Asia",
+      "importance": 0.0335
+    },
+    {
+      "feature": "num__month_sin",
+      "importance": 0.0318
+    },
+    {
+      "feature": "num__month_cos",
+      "importance": 0.0257
+    }
+  ],
+  "model_comparison": [
+    {
+      "model_name": "rf_baseline",
+      "val_accuracy": 0.4848,
+      "val_macro_f1": 0.3789,
+      "val_weighted_f1": 0.4355,
+      "confusion_matrix": [
+        [
+          258,
+          246,
+          4,
+          204
+        ],
+        [
+          73,
+          744,
+          26,
+          1529
+        ],
+        [
+          6,
+          158,
+          49,
+          1023
+        ],
+        [
+          31,
+          622,
+          95,
+          2729
+        ]
+      ],
+      "per_class": {
+        "Extreme": {
+          "precision": 0.7011,
+          "recall": 0.3624,
+          "f1_score": 0.4778,
+          "support": 712
+        },
+        "High": {
+          "precision": 0.4203,
+          "recall": 0.3137,
+          "f1_score": 0.3592,
+          "support": 2372
+        },
+        "Low": {
+          "precision": 0.2816,
+          "recall": 0.0396,
+          "f1_score": 0.0695,
+          "support": 1236
+        },
+        "Moderate": {
+          "precision": 0.4975,
+          "recall": 0.7849,
+          "f1_score": 0.609,
+          "support": 3477
+        }
+      }
+    },
+    {
+      "model_name": "rf_balanced_subsample",
+      "val_accuracy": 0.4336,
+      "val_macro_f1": 0.425,
+      "val_weighted_f1": 0.4365,
+      "confusion_matrix": [
+        [
+          358,
+          235,
+          29,
+          90
+        ],
+        [
+          237,
+          1008,
+          271,
+          856
+        ],
+        [
+          22,
+          255,
+          416,
+          543
+        ],
+        [
+          136,
+          1036,
+          706,
+          1599
+        ]
+      ],
+      "per_class": {
+        "Extreme": {
+          "precision": 0.4754,
+          "recall": 0.5028,
+          "f1_score": 0.4887,
+          "support": 712
+        },
+        "High": {
+          "precision": 0.3978,
+          "recall": 0.425,
+          "f1_score": 0.4109,
+          "support": 2372
+        },
+        "Low": {
+          "precision": 0.2925,
+          "recall": 0.3366,
+          "f1_score": 0.313,
+          "support": 1236
+        },
+        "Moderate": {
+          "precision": 0.5178,
+          "recall": 0.4599,
+          "f1_score": 0.4871,
+          "support": 3477
+        }
+      }
+    },
+    {
+      "model_name": "extra_trees_balanced",
+      "val_accuracy": 0.3569,
+      "val_macro_f1": 0.3522,
+      "val_weighted_f1": 0.3606,
+      "confusion_matrix": [
+        [
+          357,
+          198,
+          68,
+          89
+        ],
+        [
+          532,
+          799,
+          450,
+          591
+        ],
+        [
+          81,
+          228,
+          581,
+          346
+        ],
+        [
+          433,
+          914,
+          1084,
+          1046
+        ]
+      ],
+      "per_class": {
+        "Extreme": {
+          "precision": 0.2545,
+          "recall": 0.5014,
+          "f1_score": 0.3376,
+          "support": 712
+        },
+        "High": {
+          "precision": 0.3735,
+          "recall": 0.3368,
+          "f1_score": 0.3542,
+          "support": 2372
+        },
+        "Low": {
+          "precision": 0.2661,
+          "recall": 0.4701,
+          "f1_score": 0.3399,
+          "support": 1236
+        },
+        "Moderate": {
+          "precision": 0.5048,
+          "recall": 0.3008,
+          "f1_score": 0.377,
+          "support": 3477
+        }
+      }
+    }
+  ],
   "model_artifact": "E:\\ooty-hacks-2026-regression\\data\\models\\wildfire_intensity_rf.joblib"
 }

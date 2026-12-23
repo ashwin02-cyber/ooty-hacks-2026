@@ -40,3 +40,30 @@ def test_adaption_status_handles_corrupt_manifest_safely(tmp_path: Path):
     status = get_adaption_status(manifest_path=manifest)
     assert status["offline_fallback_available"] is False
     assert status["cache_error"] is not None
+
+
+def test_adaption_status_exposes_manifest_estimate_fields(tmp_path: Path):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps({
+            "adaptation_status": "estimated_not_executed",
+            "autoscientist_status": "not_executed",
+            "dataset_id": "8f63f42b-6daa-41aa-9251-dfddba72576d",
+            "upload_status": "pending",
+            "rows": 500,
+            "training_type": "instruction_dataset",
+            "estimated_credits_consumed": 5.0,
+            "estimated_minutes": 17.0,
+            "estimate_flag": True,
+            "contains_blind_labels": False,
+        }),
+        encoding="utf-8",
+    )
+    status = get_adaption_status(manifest_path=manifest)
+    assert status["dataset_id"] == "8f63f42b-6daa-41aa-9251-dfddba72576d"
+    assert status["upload_status"] == "pending"
+    assert status["rows"] == 500
+    assert status["estimated_credits_consumed"] == 5.0
+    assert status["estimated_minutes"] == 17.0
+    assert status["estimate_flag"] is True
+    assert status["contains_blind_labels"] is False

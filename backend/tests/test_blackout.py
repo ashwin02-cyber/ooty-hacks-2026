@@ -67,3 +67,44 @@ def test_unknown_cells_are_never_marked_confirmed_burning():
     assert result["reconstruction_summary"]["confirmed_burning_cells"] == 0
     assert result["reconstruction_summary"]["estimated_burning_cells"] == 0
     assert result["reconstruction_summary"]["unobserved_cells"] == 4096
+
+
+def test_zero_future_leakage_invariance():
+    base_packets = [
+        SensorPacket("P1", "S1", 20, 20, event_step=0, available_step=1, reported_state="burning", confidence=0.9),
+        SensorPacket("P2", "S1", 20, 21, event_step=1, available_step=2, reported_state="burning", confidence=0.85),
+    ]
+    with_future = base_packets + [
+        SensorPacket("PF1", "S2", 25, 25, event_step=0, available_step=5, reported_state="burning", confidence=0.99),
+        SensorPacket("PF2", "S2", 30, 30, event_step=2, available_step=6, reported_state="burning", confidence=0.99),
+    ]
+    r_base = reconstruct_blackout_state(base_packets, current_step=2)
+    r_fut = reconstruct_blackout_state(with_future, current_step=2)
+    assert r_fut["reconstruction_summary"] == r_base["reconstruction_summary"]
+    assert r_fut["forecasts"] == r_base["forecasts"]
+    assert r_fut["temporal_filter"]["future_packets_blocked"] == 2
+
+
+def test_sensor_reliability_degrades_on_conflict_and_dropout():
+    pkts = [
+        SensorPacket("P1", "S1", 10, 10, event_step=0, available_step=0, reported_state="burning", confidence=0.9),
+        SensorPacket("P2", "S2", 10, 10, event_step=0, available_step=0, reported_state="unburned", confidence=0.8),
+    ]
+    early = reconstruct_blackout_state(pkts, current_step=0)
+    later = reconstruct_blackout_state(pkts, current_step=5)
+    e_s1 = next(s for s in early["sensor_health"] if s["sensor_id"] == "S1")
+    l_s1 = next(s for s in later["sensor_health"] if s["sensor_id"] == "S1")
+    assert e_s1["status"] == "degraded"
+    assert l_s1["status"] == "dropout"
+    assert l_s1["reliability_score"] < e_s1["reliability_score"]
+
+
+def test_blackout_reconstruct_endpoint_validation():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    client = TestClient(app)
+    bad_step = client.post("/api/blackout/reconstruct", json={"current_step": -1, "packets": []})
+    assert bad_step.status_code == 400
+    bad_pkt = client.post("/api/blackout/reconstruct", json={"current_step": 1, "packets": [{"packet_id": "X"}]})
+    assert bad_pkt.status_code == 400
