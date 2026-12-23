@@ -41,3 +41,12 @@ export async function listEvaluations(params = {}, config = {}) {
   )
   return response.data
 }
+
+/**
+ * Fetch the read-only 3-model wildfire intensity temporal-holdout evaluation.
+ * Endpoint: GET /api/models/intensity-evaluation
+ */
+export async function getIntensityModelEvaluation(config = {}) {
+  const response = await apiClient.get('/api/models/intensity-evaluation', config)
+  return response.data
+}

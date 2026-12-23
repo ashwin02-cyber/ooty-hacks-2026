@@ -11,7 +11,9 @@ multi-agent coordination, alert/dispatch, regional impact, and evaluation APIs.
 
 from __future__ import annotations
 
+import json
 import os
+from pathlib import Path
 from typing import Optional
 
 from fastapi import Body, FastAPI, HTTPException, Query
@@ -642,6 +644,26 @@ def blackout_reconstruct(payload: dict = Body(...)):
 @app.get("/api/adaption/status")
 def adaption_status():
     return {"ok": True, "data": get_adaption_status()}
+
+
+# ---------------------------------------------------------------------------
+# Wildfire Intensity ML Model Evaluation (Read-Only)
+# ---------------------------------------------------------------------------
+
+_INTENSITY_EVAL_PATH = Path(__file__).resolve().parent.parent / "data" / "models" / "wildfire_intensity_eval.json"
+
+
+@app.get("/api/models/intensity-evaluation")
+def get_intensity_model_evaluation():
+    if not _INTENSITY_EVAL_PATH.is_file():
+        return {"ok": True, "available": False, "data": None}
+    try:
+        payload = json.loads(_INTENSITY_EVAL_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"ok": True, "available": False, "data": None}
+    if not isinstance(payload, dict):
+        return {"ok": True, "available": False, "data": None}
+    return {"ok": True, "available": True, "data": payload}
 
 
 if __name__ == "__main__":
