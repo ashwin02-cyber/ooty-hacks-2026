@@ -72,6 +72,28 @@ export default function AdaptionStatusView({ backendConnected = false }) {
               <dd className="coord">{status.autoscientist_status}</dd>
               <dt>Dataset ID</dt>
               <dd className="coord">{status.dataset_id || 'None yet'}</dd>
+              <dt>Upload status</dt>
+              <dd className="coord">{status.upload_status || 'Not uploaded'}</dd>
+              <dt>Uploaded at</dt>
+              <dd className="coord">{status.uploaded_at || '—'}</dd>
+              <dt>Prepared rows / type</dt>
+              <dd className="coord">
+                {status.rows != null
+                  ? `${status.rows} rows · ${status.training_type || 'instruction_dataset'}`
+                  : '—'}
+              </dd>
+              <dt>Estimated credits (not charged)</dt>
+              <dd className="coord">
+                {status.estimated_credits_consumed != null
+                  ? `${status.estimated_credits_consumed} credits (estimate_flag: ${String(status.estimate_flag)})`
+                  : '—'}
+              </dd>
+              <dt>Estimated duration</dt>
+              <dd className="coord">
+                {status.estimated_minutes != null
+                  ? `${status.estimated_minutes} min`
+                  : '—'}
+              </dd>
               <dt>Last operation ID</dt>
               <dd className="coord">{status.last_operation_id || 'None yet'}</dd>
               <dt>Offline cached artifacts</dt>

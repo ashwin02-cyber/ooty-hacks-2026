@@ -1,0 +1,22 @@
+{
+  "adaptation_status": "estimated_not_executed",
+  "autoscientist_status": "not_executed",
+  "dataset_id": "8f63f42b-6daa-41aa-9251-dfddba72576d",
+  "upload_status": "pending",
+  "uploaded_at": "2026-12-23T13:50:52.033251+00:00",
+  "last_operation_id": null,
+  "estimated_credits_consumed": 5.0,
+  "estimated_minutes": 17.0,
+  "estimate_flag": true,
+  "credit_multiplier": null,
+  "multimodal_pricing_applied": false,
+  "source_prepared_csv": "E:\\ooty-hacks-2026-regression\\data\\adaption_prepared\\fireline_adaptive_data_prepared.csv",
+  "rows": 500,
+  "training_type": "instruction_dataset",
+  "column_mapping": {
+    "prompt": "prompt",
+    "response": "response"
+  },
+  "contains_blind_labels": false,
+  "note": "Zero-credit estimate completed via adaption==0.21.0. Paid adaptation NOT started."
+}

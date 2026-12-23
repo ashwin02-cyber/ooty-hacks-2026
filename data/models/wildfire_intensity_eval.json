@@ -1,0 +1,90 @@
+{
+  "model_name": "wildfire_intensity_rf",
+  "model_type": "RandomForestClassifier (scikit-learn)",
+  "trained_at": "2026-12-23T14:00:12.568244+00:00",
+  "source_dataset": "E:\\OotyHacks2026\\docs-and-assets\\sample_data\\fire_data\\wildfire_multi_region_dataset.csv",
+  "split_strategy": "strict_temporal_holdout (train=2024, val=2025)",
+  "train_rows": 7703,
+  "val_rows": 7797,
+  "numeric_features": [
+    "temp_max_c",
+    "wind_max_kmh",
+    "precip_mm",
+    "humidity_pct",
+    "brightness_k",
+    "vpd_kpa",
+    "temp_humidity_ratio",
+    "month_sin",
+    "month_cos"
+  ],
+  "categorical_features": [
+    "region",
+    "fire_type",
+    "season",
+    "daynight",
+    "confidence"
+  ],
+  "frp_mw_excluded_to_avoid_target_leakage": true,
+  "labels": [
+    "Extreme",
+    "High",
+    "Low",
+    "Moderate"
+  ],
+  "val_accuracy": 0.4848,
+  "val_macro_f1": 0.3789,
+  "val_weighted_f1": 0.4355,
+  "confusion_matrix": [
+    [
+      258,
+      246,
+      4,
+      204
+    ],
+    [
+      73,
+      744,
+      26,
+      1529
+    ],
+    [
+      6,
+      158,
+      49,
+      1023
+    ],
+    [
+      31,
+      622,
+      95,
+      2729
+    ]
+  ],
+  "per_class": {
+    "Extreme": {
+      "precision": 0.7011,
+      "recall": 0.3624,
+      "f1_score": 0.4778,
+      "support": 712
+    },
+    "High": {
+      "precision": 0.4203,
+      "recall": 0.3137,
+      "f1_score": 0.3592,
+      "support": 2372
+    },
+    "Low": {
+      "precision": 0.2816,
+      "recall": 0.0396,
+      "f1_score": 0.0695,
+      "support": 1236
+    },
+    "Moderate": {
+      "precision": 0.4975,
+      "recall": 0.7849,
+      "f1_score": 0.609,
+      "support": 3477
+    }
+  },
+  "model_artifact": "E:\\ooty-hacks-2026-regression\\data\\models\\wildfire_intensity_rf.joblib"
+}

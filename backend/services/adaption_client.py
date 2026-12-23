@@ -67,6 +67,20 @@ def get_adaption_status(manifest_path: Path | None = None) -> dict[str, Any]:
             else "not_executed"
         ),
         "dataset_id": cached_manifest.get("dataset_id") if cached_manifest else None,
+        "upload_status": cached_manifest.get("upload_status") if cached_manifest else None,
+        "uploaded_at": cached_manifest.get("uploaded_at") if cached_manifest else None,
+        "rows": cached_manifest.get("rows") if cached_manifest else None,
+        "training_type": cached_manifest.get("training_type") if cached_manifest else None,
+        "estimated_credits_consumed": (
+            cached_manifest.get("estimated_credits_consumed") if cached_manifest else None
+        ),
+        "estimated_minutes": (
+            cached_manifest.get("estimated_minutes") if cached_manifest else None
+        ),
+        "estimate_flag": cached_manifest.get("estimate_flag") if cached_manifest else None,
+        "contains_blind_labels": (
+            cached_manifest.get("contains_blind_labels") if cached_manifest else None
+        ),
         "last_operation_id": (
             cached_manifest.get("last_operation_id") if cached_manifest else None
         ),
@@ -74,8 +88,12 @@ def get_adaption_status(manifest_path: Path | None = None) -> dict[str, Any]:
         "cache_manifest_path": str(cache_file),
         "cache_error": cache_error,
         "note": (
-            "No Adaption API calls are fabricated. Install `pip install adaption` and set "
-            "`ADAPTION_API_KEY` locally in the environment to execute genuine Adaptive Data "
-            "or AutoScientist workflows."
+            cached_manifest.get("note")
+            if cached_manifest and cached_manifest.get("note")
+            else (
+                "No Adaption API calls are fabricated. Install `pip install adaption` and set "
+                "`ADAPTION_API_KEY` locally in the environment to execute genuine Adaptive Data "
+                "or AutoScientist workflows."
+            )
         ),
     }

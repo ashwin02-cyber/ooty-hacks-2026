@@ -1,0 +1,28 @@
+{
+  "source_file": "E:\\OotyHacks2026\\docs-and-assets\\sample_data\\fire_data\\wildfire_multi_region_dataset.csv",
+  "source_rows": 15500,
+  "prepared_file": "E:\\ooty-hacks-2026-regression\\data\\adaption_prepared\\fireline_adaptive_data_prepared.csv",
+  "prepared_rows": 500,
+  "columns": [
+    "prompt",
+    "response",
+    "region",
+    "fire_intensity",
+    "confidence"
+  ],
+  "column_mapping": {
+    "prompt": "prompt",
+    "response": "response"
+  },
+  "training_type": "instruction_dataset",
+  "intensity_distribution": {
+    "Extreme": 125,
+    "High": 125,
+    "Low": 125,
+    "Moderate": 125
+  },
+  "contains_blind_labels": false,
+  "api_key_configured": false,
+  "sdk_version": "0.21.0",
+  "note": "Prepared locally with zero Adaption credit consumption."
+}
