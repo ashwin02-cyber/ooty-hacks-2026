@@ -49,6 +49,8 @@ import TacticalMapView from './components/TacticalMapView'
 import DispatchAlertsView from './components/dispatch/DispatchAlertsView'
 import ImpactRecommendationsView from './components/impact/ImpactRecommendationsView'
 import HistoryAnalyticsView from './components/HistoryAnalyticsView'
+import BlackoutView from './components/blackout/BlackoutView'
+import AdaptionStatusView from './components/adaption/AdaptionStatusView'
 import ErrorBoundary from './components/ErrorBoundary'
 
 const TABS = [
@@ -57,6 +59,8 @@ const TABS = [
   'Dispatch & Alerts',
   'Impact & Actions',
   'History & Analytics',
+  'BLACKOUT',
+  'Adaption AI',
 ]
 
 function App() {
@@ -980,6 +984,18 @@ function App() {
               evalError={evalError}
               onRunEvaluation={handleRunEvaluation}
               onRefreshEvaluations={refreshEvaluations}
+            />
+          )}
+
+          {activeTab === 'BLACKOUT' && (
+            <BlackoutView
+              backendConnected={healthStatus === 'online' && networkOnline}
+            />
+          )}
+
+          {activeTab === 'Adaption AI' && (
+            <AdaptionStatusView
+              backendConnected={healthStatus === 'online' && networkOnline}
             />
           )}
         </ErrorBoundary>

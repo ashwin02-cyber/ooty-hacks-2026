@@ -20,6 +20,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.config.settings import AI_SERVICE_URL
 from backend.data.preprocessing import detect_organiser_datasets, preprocess_dataset_file
 from backend.db_manager import get_all_observations
+from backend.services.adaption_client import get_adaption_status
+from backend.services.blackout import (
+    SensorPacket,
+    build_synthetic_calibration_stream,
+    reconstruct_blackout_state,
+)
 from backend.schemas.simulation import (
     AcknowledgeAlertRequest,
     AllocateRequest,
@@ -550,6 +556,92 @@ def run_evaluation(
 def list_evaluations(limit: int = Query(default=20, ge=1, le=100)):
     items = orchestrator.db.list_evaluations(limit=limit)
     return {"ok": True, "data": items, "meta": {"count": len(items)}}
+
+
+# ---------------------------------------------------------------------------
+# THE BLACKOUT — Partial-Observability Reconstruction & Forecasts
+# ---------------------------------------------------------------------------
+
+@app.get("/api/blackout/status")
+def blackout_status():
+    return {
+        "ok": True,
+        "data": {
+            "mode": "ready",
+            "supplied_datasets": {
+                "CAL01": "not_found_locally",
+                "BLIND01": "not_found_locally",
+                "BLIND02": "not_found_locally",
+            },
+            "synthetic_calibration_available": True,
+            "strict_temporal_filter": "available_step <= current_step",
+            "horizons_minutes": [30, 60],
+        },
+    }
+
+
+@app.get("/api/blackout/demo")
+def blackout_demo(step: int = Query(default=4, ge=0, le=24)):
+    packets = build_synthetic_calibration_stream()
+    result = reconstruct_blackout_state(
+        packets=packets,
+        current_step=step,
+        units=[
+            {"unit_id": "FF-01", "row": 27, "col": 27, "status": "available", "cooldown_remaining": 0},
+            {"unit_id": "FF-02", "row": 32, "col": 32, "status": "available", "cooldown_remaining": 0},
+        ],
+        dataset_label="SYNTHETIC_DEMO_BLACKOUT",
+    )
+    return {"ok": True, "data": result}
+
+
+@app.post("/api/blackout/reconstruct")
+def blackout_reconstruct(payload: dict = Body(...)):
+    current_step = payload.get("current_step", 0)
+    if not isinstance(current_step, int) or isinstance(current_step, bool) or current_step < 0:
+        raise HTTPException(status_code=400, detail="current_step must be a non-negative integer")
+    raw_packets = payload.get("packets", [])
+    if not isinstance(raw_packets, list):
+        raise HTTPException(status_code=400, detail="packets must be a list")
+    packets: list[SensorPacket] = []
+    for item in raw_packets:
+        if not isinstance(item, dict):
+            continue
+        try:
+            packets.append(
+                SensorPacket(
+                    packet_id=str(item["packet_id"]),
+                    sensor_id=str(item["sensor_id"]),
+                    row=int(item["row"]),
+                    col=int(item["col"]),
+                    event_step=int(item["event_step"]),
+                    available_step=int(item["available_step"]),
+                    reported_state=str(item["reported_state"]),
+                    confidence=float(item["confidence"]),
+                    temperature_c=float(item["temperature_c"]) if item.get("temperature_c") is not None else None,
+                    humidity_pct=float(item["humidity_pct"]) if item.get("humidity_pct") is not None else None,
+                )
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid sensor packet: {exc}")
+    result = reconstruct_blackout_state(
+        packets=packets,
+        current_step=current_step,
+        units=payload.get("units") if isinstance(payload.get("units"), list) else None,
+        wind_speed_mps=float(payload.get("wind_speed_mps", 5.0)),
+        wind_direction_deg=float(payload.get("wind_direction_deg", 90.0)),
+        dataset_label=str(payload.get("dataset_label", "CUSTOM_PACKET_STREAM")),
+    )
+    return {"ok": True, "data": result}
+
+
+# ---------------------------------------------------------------------------
+# Adaption AI — Honest Integration & Offline Cache Status
+# ---------------------------------------------------------------------------
+
+@app.get("/api/adaption/status")
+def adaption_status():
+    return {"ok": True, "data": get_adaption_status()}
 
 
 if __name__ == "__main__":
