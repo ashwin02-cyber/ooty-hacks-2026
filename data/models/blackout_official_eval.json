@@ -1,0 +1,950 @@
+{
+  "generated_at": "2026-12-24T07:42:22.018006+00:00",
+  "archive_path": "E:\\ooty-hacks-2026-regression\\PS1_THE_BLACKOUT_Wind_Shift_Datasets.zip",
+  "archive_sha256": "ecc1ed79b0552878ba48b84152e3237c7b8b811c6aa6060655dc225bc7123e08",
+  "archive_bytes": 1250046,
+  "checkpoints_evaluated": 15,
+  "cal01_aggregate_metrics": {
+    "burning_now": {
+      "mean_brier": 0.151498,
+      "mean_log_loss": 1.314723,
+      "mean_precision": 0.1003,
+      "mean_recall": 0.1733,
+      "mean_f1": 0.1267
+    },
+    "affected_now": {
+      "mean_brier": 0.245876,
+      "mean_log_loss": 2.545318,
+      "mean_precision": 0.5126,
+      "mean_recall": 0.3835,
+      "mean_f1": 0.419
+    },
+    "new_affected_30m": {
+      "mean_brier": 0.159135,
+      "mean_log_loss": 0.538809,
+      "mean_precision": 0.0478,
+      "mean_recall": 0.6635,
+      "mean_f1": 0.0886
+    },
+    "new_affected_60m": {
+      "mean_brier": 0.39705,
+      "mean_log_loss": 1.362792,
+      "mean_precision": 0.0902,
+      "mean_recall": 0.8634,
+      "mean_f1": 0.162
+    }
+  },
+  "scenarios": {
+    "CAL01": [
+      {
+        "cutoff_step": 18,
+        "cutoff_minute": 180,
+        "temporal_filter": {
+          "current_step": 18,
+          "total_input_packets": 18875,
+          "accepted_packets": 4550,
+          "future_packets_blocked": 13806,
+          "duplicate_packets_ignored": 121,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 398
+        },
+        "weather_stats": {
+          "total_weather_packets": 1369,
+          "future_weather_blocked": 993,
+          "duplicate_weather_ignored": 19,
+          "invalid_weather_rejected": 35,
+          "valid_wind_samples": 297
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20193,
+          "null_thermal_values": 686,
+          "out_of_range_thermal_values": 1046,
+          "non_burnable_observations": 994
+        },
+        "reconstruction_summary": {
+          "observed_cells": 2126,
+          "unobserved_cells": 1970,
+          "confirmed_burning_cells": 17,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 230,
+          "conflicting_cells": 10,
+          "mean_uncertainty": 0.7085,
+          "confirmed_burning_area_ha": 17.0,
+          "estimated_burning_area_ha": 230.0
+        },
+        "horizon_30m_cells": 2009,
+        "horizon_60m_cells": 3277,
+        "calibration_metrics": {
+          "truth_available": true,
+          "truth_rows_evaluated": 4096,
+          "burning_now": {
+            "n_cells": 4096,
+            "positive_cells": 94,
+            "threshold": 0.5,
+            "brier_score": 0.066634,
+            "log_loss": 0.665604,
+            "precision": 0.0777,
+            "recall": 0.1702,
+            "tp": 16,
+            "fp": 190,
+            "fn": 78,
+            "f1_score": 0.1067
+          },
+          "affected_now": {
+            "n_cells": 4096,
+            "positive_cells": 170,
+            "threshold": 0.5,
+            "brier_score": 0.096804,
+            "log_loss": 0.807826,
+            "precision": 0.1247,
+            "recall": 0.2824,
+            "tp": 48,
+            "fp": 337,
+            "fn": 122,
+            "f1_score": 0.173
+          },
+          "new_affected_30m": {
+            "n_cells": 4096,
+            "positive_cells": 73,
+            "threshold": 0.15,
+            "brier_score": 0.070968,
+            "log_loss": 0.255588,
+            "precision": 0.0279,
+            "recall": 0.7671,
+            "tp": 56,
+            "fp": 1953,
+            "fn": 17,
+            "f1_score": 0.0538
+          },
+          "new_affected_60m": {
+            "n_cells": 4096,
+            "positive_cells": 172,
+            "threshold": 0.15,
+            "brier_score": 0.301046,
+            "log_loss": 0.83071,
+            "precision": 0.0479,
+            "recall": 0.9128,
+            "tp": 157,
+            "fp": 3120,
+            "fn": 15,
+            "f1_score": 0.091
+          }
+        }
+      },
+      {
+        "cutoff_step": 30,
+        "cutoff_minute": 300,
+        "temporal_filter": {
+          "current_step": 30,
+          "total_input_packets": 19152,
+          "accepted_packets": 7184,
+          "future_packets_blocked": 11116,
+          "duplicate_packets_ignored": 185,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 667
+        },
+        "weather_stats": {
+          "total_weather_packets": 1369,
+          "future_weather_blocked": 816,
+          "duplicate_weather_ignored": 23,
+          "invalid_weather_rejected": 47,
+          "valid_wind_samples": 444
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20193,
+          "null_thermal_values": 686,
+          "out_of_range_thermal_values": 1046,
+          "non_burnable_observations": 994
+        },
+        "reconstruction_summary": {
+          "observed_cells": 2558,
+          "unobserved_cells": 1538,
+          "confirmed_burning_cells": 42,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 371,
+          "conflicting_cells": 9,
+          "mean_uncertainty": 0.7561,
+          "confirmed_burning_area_ha": 42.0,
+          "estimated_burning_area_ha": 371.0
+        },
+        "horizon_30m_cells": 2301,
+        "horizon_60m_cells": 3283,
+        "calibration_metrics": {
+          "truth_available": true,
+          "truth_rows_evaluated": 4096,
+          "burning_now": {
+            "n_cells": 4096,
+            "positive_cells": 209,
+            "threshold": 0.5,
+            "brier_score": 0.113197,
+            "log_loss": 1.04618,
+            "precision": 0.1022,
+            "recall": 0.177,
+            "tp": 37,
+            "fp": 325,
+            "fn": 172,
+            "f1_score": 0.1296
+          },
+          "affected_now": {
+            "n_cells": 4096,
+            "positive_cells": 569,
+            "threshold": 0.5,
+            "brier_score": 0.174346,
+            "log_loss": 1.594584,
+            "precision": 0.2966,
+            "recall": 0.3357,
+            "tp": 191,
+            "fp": 453,
+            "fn": 378,
+            "f1_score": 0.3149
+          },
+          "new_affected_30m": {
+            "n_cells": 4096,
+            "positive_cells": 127,
+            "threshold": 0.15,
+            "brier_score": 0.110569,
+            "log_loss": 0.390324,
+            "precision": 0.0348,
+            "recall": 0.6299,
+            "tp": 80,
+            "fp": 2221,
+            "fn": 47,
+            "f1_score": 0.066
+          },
+          "new_affected_60m": {
+            "n_cells": 4096,
+            "positive_cells": 275,
+            "threshold": 0.15,
+            "brier_score": 0.371723,
+            "log_loss": 1.081432,
+            "precision": 0.0731,
+            "recall": 0.8727,
+            "tp": 240,
+            "fp": 3043,
+            "fn": 35,
+            "f1_score": 0.1349
+          }
+        }
+      },
+      {
+        "cutoff_step": 42,
+        "cutoff_minute": 420,
+        "temporal_filter": {
+          "current_step": 42,
+          "total_input_packets": 19410,
+          "accepted_packets": 9748,
+          "future_packets_blocked": 8494,
+          "duplicate_packets_ignored": 250,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 918
+        },
+        "weather_stats": {
+          "total_weather_packets": 1369,
+          "future_weather_blocked": 634,
+          "duplicate_weather_ignored": 31,
+          "invalid_weather_rejected": 63,
+          "valid_wind_samples": 592
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20193,
+          "null_thermal_values": 686,
+          "out_of_range_thermal_values": 1046,
+          "non_burnable_observations": 994
+        },
+        "reconstruction_summary": {
+          "observed_cells": 2802,
+          "unobserved_cells": 1294,
+          "confirmed_burning_cells": 50,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 523,
+          "conflicting_cells": 14,
+          "mean_uncertainty": 0.7546,
+          "confirmed_burning_area_ha": 50.0,
+          "estimated_burning_area_ha": 523.0
+        },
+        "horizon_30m_cells": 2344,
+        "horizon_60m_cells": 3185,
+        "calibration_metrics": {
+          "truth_available": true,
+          "truth_rows_evaluated": 4096,
+          "burning_now": {
+            "n_cells": 4096,
+            "positive_cells": 338,
+            "threshold": 0.5,
+            "brier_score": 0.16363,
+            "log_loss": 1.40612,
+            "precision": 0.1252,
+            "recall": 0.1953,
+            "tp": 66,
+            "fp": 461,
+            "fn": 272,
+            "f1_score": 0.1526
+          },
+          "affected_now": {
+            "n_cells": 4096,
+            "positive_cells": 1211,
+            "threshold": 0.5,
+            "brier_score": 0.248627,
+            "log_loss": 2.5229,
+            "precision": 0.5288,
+            "recall": 0.4088,
+            "tp": 495,
+            "fp": 441,
+            "fn": 716,
+            "f1_score": 0.4611
+          },
+          "new_affected_30m": {
+            "n_cells": 4096,
+            "positive_cells": 229,
+            "threshold": 0.15,
+            "brier_score": 0.155188,
+            "log_loss": 0.567275,
+            "precision": 0.0563,
+            "recall": 0.5764,
+            "tp": 132,
+            "fp": 2212,
+            "fn": 97,
+            "f1_score": 0.1026
+          },
+          "new_affected_60m": {
+            "n_cells": 4096,
+            "positive_cells": 415,
+            "threshold": 0.15,
+            "brier_score": 0.40605,
+            "log_loss": 1.309541,
+            "precision": 0.1033,
+            "recall": 0.7928,
+            "tp": 329,
+            "fp": 2856,
+            "fn": 86,
+            "f1_score": 0.1828
+          }
+        }
+      },
+      {
+        "cutoff_step": 54,
+        "cutoff_minute": 540,
+        "temporal_filter": {
+          "current_step": 54,
+          "total_input_packets": 19686,
+          "accepted_packets": 12634,
+          "future_packets_blocked": 5544,
+          "duplicate_packets_ignored": 321,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 1187
+        },
+        "weather_stats": {
+          "total_weather_packets": 1369,
+          "future_weather_blocked": 415,
+          "duplicate_weather_ignored": 41,
+          "invalid_weather_rejected": 87,
+          "valid_wind_samples": 762
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20193,
+          "null_thermal_values": 686,
+          "out_of_range_thermal_values": 1046,
+          "non_burnable_observations": 994
+        },
+        "reconstruction_summary": {
+          "observed_cells": 3061,
+          "unobserved_cells": 1035,
+          "confirmed_burning_cells": 28,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 669,
+          "conflicting_cells": 12,
+          "mean_uncertainty": 0.7372,
+          "confirmed_burning_area_ha": 28.0,
+          "estimated_burning_area_ha": 669.0
+        },
+        "horizon_30m_cells": 2491,
+        "horizon_60m_cells": 3189,
+        "calibration_metrics": {
+          "truth_available": true,
+          "truth_rows_evaluated": 4096,
+          "burning_now": {
+            "n_cells": 4096,
+            "positive_cells": 404,
+            "threshold": 0.5,
+            "brier_score": 0.19688,
+            "log_loss": 1.638828,
+            "precision": 0.1209,
+            "recall": 0.1906,
+            "tp": 77,
+            "fp": 560,
+            "fn": 327,
+            "f1_score": 0.148
+          },
+          "affected_now": {
+            "n_cells": 4096,
+            "positive_cells": 2060,
+            "threshold": 0.5,
+            "brier_score": 0.32504,
+            "log_loss": 3.505705,
+            "precision": 0.7283,
+            "recall": 0.4359,
+            "tp": 898,
+            "fp": 335,
+            "fn": 1162,
+            "f1_score": 0.5454
+          },
+          "new_affected_30m": {
+            "n_cells": 4096,
+            "positive_cells": 226,
+            "threshold": 0.15,
+            "brier_score": 0.168715,
+            "log_loss": 0.59322,
+            "precision": 0.0586,
+            "recall": 0.646,
+            "tp": 146,
+            "fp": 2345,
+            "fn": 80,
+            "f1_score": 0.1075
+          },
+          "new_affected_60m": {
+            "n_cells": 4096,
+            "positive_cells": 422,
+            "threshold": 0.15,
+            "brier_score": 0.422529,
+            "log_loss": 1.369155,
+            "precision": 0.1104,
+            "recall": 0.8341,
+            "tp": 352,
+            "fp": 2837,
+            "fn": 70,
+            "f1_score": 0.195
+          }
+        }
+      },
+      {
+        "cutoff_step": 66,
+        "cutoff_minute": 660,
+        "temporal_filter": {
+          "current_step": 66,
+          "total_input_packets": 19969,
+          "accepted_packets": 15665,
+          "future_packets_blocked": 2436,
+          "duplicate_packets_ignored": 405,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 1463
+        },
+        "weather_stats": {
+          "total_weather_packets": 1369,
+          "future_weather_blocked": 178,
+          "duplicate_weather_ignored": 47,
+          "invalid_weather_rejected": 102,
+          "valid_wind_samples": 961
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20193,
+          "null_thermal_values": 686,
+          "out_of_range_thermal_values": 1046,
+          "non_burnable_observations": 994
+        },
+        "reconstruction_summary": {
+          "observed_cells": 3277,
+          "unobserved_cells": 819,
+          "confirmed_burning_cells": 48,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 724,
+          "conflicting_cells": 18,
+          "mean_uncertainty": 0.7303,
+          "confirmed_burning_area_ha": 48.0,
+          "estimated_burning_area_ha": 724.0
+        },
+        "horizon_30m_cells": 2744,
+        "horizon_60m_cells": 3175,
+        "calibration_metrics": {
+          "truth_available": true,
+          "truth_rows_evaluated": 4096,
+          "burning_now": {
+            "n_cells": 4096,
+            "positive_cells": 398,
+            "threshold": 0.5,
+            "brier_score": 0.217147,
+            "log_loss": 1.816881,
+            "precision": 0.0755,
+            "recall": 0.1332,
+            "tp": 53,
+            "fp": 649,
+            "fn": 345,
+            "f1_score": 0.0964
+          },
+          "affected_now": {
+            "n_cells": 4096,
+            "positive_cells": 2920,
+            "threshold": 0.5,
+            "brier_score": 0.384562,
+            "log_loss": 4.295575,
+            "precision": 0.8847,
+            "recall": 0.4545,
+            "tp": 1327,
+            "fp": 173,
+            "fn": 1593,
+            "f1_score": 0.6005
+          },
+          "new_affected_30m": {
+            "n_cells": 4096,
+            "positive_cells": 242,
+            "threshold": 0.15,
+            "brier_score": 0.290235,
+            "log_loss": 0.887637,
+            "precision": 0.0616,
+            "recall": 0.6983,
+            "tp": 169,
+            "fp": 2575,
+            "fn": 73,
+            "f1_score": 0.1132
+          },
+          "new_affected_60m": {
+            "n_cells": 4096,
+            "positive_cells": 409,
+            "threshold": 0.15,
+            "brier_score": 0.483902,
+            "log_loss": 2.223121,
+            "precision": 0.1165,
+            "recall": 0.9046,
+            "tp": 370,
+            "fp": 2805,
+            "fn": 39,
+            "f1_score": 0.2064
+          }
+        }
+      }
+    ],
+    "BLIND01": [
+      {
+        "cutoff_step": 18,
+        "cutoff_minute": 180,
+        "temporal_filter": {
+          "current_step": 18,
+          "total_input_packets": 18862,
+          "accepted_packets": 4542,
+          "future_packets_blocked": 13783,
+          "duplicate_packets_ignored": 106,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 431
+        },
+        "weather_stats": {
+          "total_weather_packets": 1356,
+          "future_weather_blocked": 999,
+          "duplicate_weather_ignored": 15,
+          "invalid_weather_rejected": 26,
+          "valid_wind_samples": 294
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20119,
+          "null_thermal_values": 633,
+          "out_of_range_thermal_values": 1065,
+          "non_burnable_observations": 942
+        },
+        "reconstruction_summary": {
+          "observed_cells": 2164,
+          "unobserved_cells": 1932,
+          "confirmed_burning_cells": 19,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 235,
+          "conflicting_cells": 20,
+          "mean_uncertainty": 0.7085,
+          "confirmed_burning_area_ha": 19.0,
+          "estimated_burning_area_ha": 235.0
+        },
+        "horizon_30m_cells": 2064,
+        "horizon_60m_cells": 3285,
+        "calibration_metrics": {
+          "truth_available": false,
+          "reason": "Blind evaluation split (BLIND01/BLIND02 truth labels held out by organisers)."
+        }
+      },
+      {
+        "cutoff_step": 30,
+        "cutoff_minute": 300,
+        "temporal_filter": {
+          "current_step": 30,
+          "total_input_packets": 19124,
+          "accepted_packets": 7289,
+          "future_packets_blocked": 10981,
+          "duplicate_packets_ignored": 163,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 691
+        },
+        "weather_stats": {
+          "total_weather_packets": 1356,
+          "future_weather_blocked": 819,
+          "duplicate_weather_ignored": 24,
+          "invalid_weather_rejected": 38,
+          "valid_wind_samples": 442
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20119,
+          "null_thermal_values": 633,
+          "out_of_range_thermal_values": 1065,
+          "non_burnable_observations": 942
+        },
+        "reconstruction_summary": {
+          "observed_cells": 2579,
+          "unobserved_cells": 1517,
+          "confirmed_burning_cells": 31,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 367,
+          "conflicting_cells": 17,
+          "mean_uncertainty": 0.7457,
+          "confirmed_burning_area_ha": 31.0,
+          "estimated_burning_area_ha": 367.0
+        },
+        "horizon_30m_cells": 2367,
+        "horizon_60m_cells": 3357,
+        "calibration_metrics": {
+          "truth_available": false,
+          "reason": "Blind evaluation split (BLIND01/BLIND02 truth labels held out by organisers)."
+        }
+      },
+      {
+        "cutoff_step": 42,
+        "cutoff_minute": 420,
+        "temporal_filter": {
+          "current_step": 42,
+          "total_input_packets": 19364,
+          "accepted_packets": 9756,
+          "future_packets_blocked": 8467,
+          "duplicate_packets_ignored": 214,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 927
+        },
+        "weather_stats": {
+          "total_weather_packets": 1356,
+          "future_weather_blocked": 623,
+          "duplicate_weather_ignored": 33,
+          "invalid_weather_rejected": 52,
+          "valid_wind_samples": 600
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20119,
+          "null_thermal_values": 633,
+          "out_of_range_thermal_values": 1065,
+          "non_burnable_observations": 942
+        },
+        "reconstruction_summary": {
+          "observed_cells": 2805,
+          "unobserved_cells": 1291,
+          "confirmed_burning_cells": 42,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 510,
+          "conflicting_cells": 13,
+          "mean_uncertainty": 0.7527,
+          "confirmed_burning_area_ha": 42.0,
+          "estimated_burning_area_ha": 510.0
+        },
+        "horizon_30m_cells": 2468,
+        "horizon_60m_cells": 3288,
+        "calibration_metrics": {
+          "truth_available": false,
+          "reason": "Blind evaluation split (BLIND01/BLIND02 truth labels held out by organisers)."
+        }
+      },
+      {
+        "cutoff_step": 54,
+        "cutoff_minute": 540,
+        "temporal_filter": {
+          "current_step": 54,
+          "total_input_packets": 19648,
+          "accepted_packets": 12652,
+          "future_packets_blocked": 5508,
+          "duplicate_packets_ignored": 287,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 1201
+        },
+        "weather_stats": {
+          "total_weather_packets": 1356,
+          "future_weather_blocked": 422,
+          "duplicate_weather_ignored": 39,
+          "invalid_weather_rejected": 63,
+          "valid_wind_samples": 771
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20119,
+          "null_thermal_values": 633,
+          "out_of_range_thermal_values": 1065,
+          "non_burnable_observations": 942
+        },
+        "reconstruction_summary": {
+          "observed_cells": 3069,
+          "unobserved_cells": 1027,
+          "confirmed_burning_cells": 51,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 659,
+          "conflicting_cells": 11,
+          "mean_uncertainty": 0.743,
+          "confirmed_burning_area_ha": 51.0,
+          "estimated_burning_area_ha": 659.0
+        },
+        "horizon_30m_cells": 2206,
+        "horizon_60m_cells": 3022,
+        "calibration_metrics": {
+          "truth_available": false,
+          "reason": "Blind evaluation split (BLIND01/BLIND02 truth labels held out by organisers)."
+        }
+      },
+      {
+        "cutoff_step": 66,
+        "cutoff_minute": 660,
+        "temporal_filter": {
+          "current_step": 66,
+          "total_input_packets": 19904,
+          "accepted_packets": 15652,
+          "future_packets_blocked": 2449,
+          "duplicate_packets_ignored": 350,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 1453
+        },
+        "weather_stats": {
+          "total_weather_packets": 1356,
+          "future_weather_blocked": 184,
+          "duplicate_weather_ignored": 49,
+          "invalid_weather_rejected": 83,
+          "valid_wind_samples": 964
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20119,
+          "null_thermal_values": 633,
+          "out_of_range_thermal_values": 1065,
+          "non_burnable_observations": 942
+        },
+        "reconstruction_summary": {
+          "observed_cells": 3253,
+          "unobserved_cells": 843,
+          "confirmed_burning_cells": 38,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 683,
+          "conflicting_cells": 11,
+          "mean_uncertainty": 0.735,
+          "confirmed_burning_area_ha": 38.0,
+          "estimated_burning_area_ha": 683.0
+        },
+        "horizon_30m_cells": 2257,
+        "horizon_60m_cells": 3005,
+        "calibration_metrics": {
+          "truth_available": false,
+          "reason": "Blind evaluation split (BLIND01/BLIND02 truth labels held out by organisers)."
+        }
+      }
+    ],
+    "BLIND02": [
+      {
+        "cutoff_step": 18,
+        "cutoff_minute": 180,
+        "temporal_filter": {
+          "current_step": 18,
+          "total_input_packets": 18938,
+          "accepted_packets": 4554,
+          "future_packets_blocked": 13848,
+          "duplicate_packets_ignored": 119,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 417
+        },
+        "weather_stats": {
+          "total_weather_packets": 1362,
+          "future_weather_blocked": 1014,
+          "duplicate_weather_ignored": 11,
+          "invalid_weather_rejected": 35,
+          "valid_wind_samples": 278
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20221,
+          "null_thermal_values": 658,
+          "out_of_range_thermal_values": 1057,
+          "non_burnable_observations": 985
+        },
+        "reconstruction_summary": {
+          "observed_cells": 2132,
+          "unobserved_cells": 1964,
+          "confirmed_burning_cells": 25,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 236,
+          "conflicting_cells": 14,
+          "mean_uncertainty": 0.7098,
+          "confirmed_burning_area_ha": 25.0,
+          "estimated_burning_area_ha": 236.0
+        },
+        "horizon_30m_cells": 2038,
+        "horizon_60m_cells": 3228,
+        "calibration_metrics": {
+          "truth_available": false,
+          "reason": "Blind evaluation split (BLIND01/BLIND02 truth labels held out by organisers)."
+        }
+      },
+      {
+        "cutoff_step": 30,
+        "cutoff_minute": 300,
+        "temporal_filter": {
+          "current_step": 30,
+          "total_input_packets": 19209,
+          "accepted_packets": 7294,
+          "future_packets_blocked": 11030,
+          "duplicate_packets_ignored": 206,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 679
+        },
+        "weather_stats": {
+          "total_weather_packets": 1362,
+          "future_weather_blocked": 822,
+          "duplicate_weather_ignored": 25,
+          "invalid_weather_rejected": 54,
+          "valid_wind_samples": 427
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20221,
+          "null_thermal_values": 658,
+          "out_of_range_thermal_values": 1057,
+          "non_burnable_observations": 985
+        },
+        "reconstruction_summary": {
+          "observed_cells": 2555,
+          "unobserved_cells": 1541,
+          "confirmed_burning_cells": 28,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 371,
+          "conflicting_cells": 8,
+          "mean_uncertainty": 0.749,
+          "confirmed_burning_area_ha": 28.0,
+          "estimated_burning_area_ha": 371.0
+        },
+        "horizon_30m_cells": 2205,
+        "horizon_60m_cells": 3210,
+        "calibration_metrics": {
+          "truth_available": false,
+          "reason": "Blind evaluation split (BLIND01/BLIND02 truth labels held out by organisers)."
+        }
+      },
+      {
+        "cutoff_step": 42,
+        "cutoff_minute": 420,
+        "temporal_filter": {
+          "current_step": 42,
+          "total_input_packets": 19449,
+          "accepted_packets": 9813,
+          "future_packets_blocked": 8452,
+          "duplicate_packets_ignored": 270,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 914
+        },
+        "weather_stats": {
+          "total_weather_packets": 1362,
+          "future_weather_blocked": 637,
+          "duplicate_weather_ignored": 36,
+          "invalid_weather_rejected": 73,
+          "valid_wind_samples": 570
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20221,
+          "null_thermal_values": 658,
+          "out_of_range_thermal_values": 1057,
+          "non_burnable_observations": 985
+        },
+        "reconstruction_summary": {
+          "observed_cells": 2774,
+          "unobserved_cells": 1322,
+          "confirmed_burning_cells": 45,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 549,
+          "conflicting_cells": 10,
+          "mean_uncertainty": 0.7533,
+          "confirmed_burning_area_ha": 45.0,
+          "estimated_burning_area_ha": 549.0
+        },
+        "horizon_30m_cells": 2280,
+        "horizon_60m_cells": 3231,
+        "calibration_metrics": {
+          "truth_available": false,
+          "reason": "Blind evaluation split (BLIND01/BLIND02 truth labels held out by organisers)."
+        }
+      },
+      {
+        "cutoff_step": 54,
+        "cutoff_minute": 540,
+        "temporal_filter": {
+          "current_step": 54,
+          "total_input_packets": 19721,
+          "accepted_packets": 12688,
+          "future_packets_blocked": 5502,
+          "duplicate_packets_ignored": 352,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 1179
+        },
+        "weather_stats": {
+          "total_weather_packets": 1362,
+          "future_weather_blocked": 426,
+          "duplicate_weather_ignored": 44,
+          "invalid_weather_rejected": 93,
+          "valid_wind_samples": 742
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20221,
+          "null_thermal_values": 658,
+          "out_of_range_thermal_values": 1057,
+          "non_burnable_observations": 985
+        },
+        "reconstruction_summary": {
+          "observed_cells": 3016,
+          "unobserved_cells": 1080,
+          "confirmed_burning_cells": 47,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 649,
+          "conflicting_cells": 8,
+          "mean_uncertainty": 0.7403,
+          "confirmed_burning_area_ha": 47.0,
+          "estimated_burning_area_ha": 649.0
+        },
+        "horizon_30m_cells": 2369,
+        "horizon_60m_cells": 3183,
+        "calibration_metrics": {
+          "truth_available": false,
+          "reason": "Blind evaluation split (BLIND01/BLIND02 truth labels held out by organisers)."
+        }
+      },
+      {
+        "cutoff_step": 66,
+        "cutoff_minute": 660,
+        "temporal_filter": {
+          "current_step": 66,
+          "total_input_packets": 19953,
+          "accepted_packets": 15695,
+          "future_packets_blocked": 2422,
+          "duplicate_packets_ignored": 427,
+          "invalid_coordinate_packets": 0,
+          "implausible_packets_rejected": 1409
+        },
+        "weather_stats": {
+          "total_weather_packets": 1362,
+          "future_weather_blocked": 175,
+          "duplicate_weather_ignored": 54,
+          "invalid_weather_rejected": 113,
+          "valid_wind_samples": 951
+        },
+        "thermal_stats": {
+          "total_thermal_rows": 20221,
+          "null_thermal_values": 658,
+          "out_of_range_thermal_values": 1057,
+          "non_burnable_observations": 985
+        },
+        "reconstruction_summary": {
+          "observed_cells": 3230,
+          "unobserved_cells": 866,
+          "confirmed_burning_cells": 36,
+          "confirmed_burned_cells": 0,
+          "estimated_burning_cells": 711,
+          "conflicting_cells": 9,
+          "mean_uncertainty": 0.7333,
+          "confirmed_burning_area_ha": 36.0,
+          "estimated_burning_area_ha": 711.0
+        },
+        "horizon_30m_cells": 2395,
+        "horizon_60m_cells": 3116,
+        "calibration_metrics": {
+          "truth_available": false,
+          "reason": "Blind evaluation split (BLIND01/BLIND02 truth labels held out by organisers)."
+        }
+      }
+    ]
+  }
+}

@@ -40,7 +40,7 @@ Opens:
 
 - **Primary Mission (FIRELINE):** Deterministic `64×64` Rothermel-inspired cellular automaton (`100 m` resolution, `10-min` step), firefighter exposure assessment, regional impact, alerts, human-approved multi-station dispatch, and **10-seed resource optimisation** (`9/10` wins, mean burned area reduced `99.6 ha → 39.0 ha`, `-60.84%`).
 - **AI/ML v2.0.0 (`2024 → 2025` Strict Temporal Holdout, `frp_mw` Excluded):** `rf_warm_start_finetuned` (incremental ensemble training via `warm_start=True`, `220` trees) achieved **`Macro F1: 0.4288`**, **`Weighted F1: 0.4447`**, **`ROC-AUC: 0.6909`** on `7,797` untouched `2025` rows (`scripts/train_and_evaluate_fireline_ai.py`).
-- **Bonus Mission (THE BLACKOUT):** Strict causal gate (`available_step <= current_step`), duplicate/implausible sensor rejection, dynamic reliability & 4-step dropout detection, full **`64×64` (`4,096`-cell)** 5-layer probabilities (`active_burning`, `cumulative_affected`, `newly_affected_30m`, `newly_affected_60m`, `uncertainty`), and interactive 5-layer UI canvas.
+- **Bonus Mission (THE BLACKOUT):** Official `PS1_THE_BLACKOUT_Wind_Shift_Datasets.zip` integrated (`CAL01`, `BLIND01`, `BLIND02`, 5 checkpoints each: `18, 30, 42, 54, 66`). Strict causal gate (`available_step <= current_step`), unit normalization (`pct`/`fraction`, `km/h`/`m/s`), sentinel rejection (`-999`, `wind_from_deg > 360`), `CAL01` monotonic `affected_now` F1 **`0.4190`** / `30m` Brier **`0.1591`** / `60m` Brier **`0.3971`**; `BLIND01` & `BLIND02` truth labels held out by organisers. Full `64×64` 5-layer UI canvas preserved.
 - **Adaption AI (`adaption==0.21.0`):** Genuine Adaptive Data enrichment run verified **`completed_cached`** (`500/500` rows, `output_dataset_id: f47cffc5-fc9b-4130-8cbd-210d6dec480c`, `2.66 MB` CSV cached offline). Distinctly separates historical completion from current API connection (`ADAPTION_API_KEY`) and unexecuted `AutoScientist`.
 
 ---
@@ -61,7 +61,7 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-Latest verified totals: **Backend `117 passed, 63 subtests`** | **AI-service `78 passed`** | **Frontend `20/20` files (`90/90` tests)** | **Build `754` modules** | **ESLint `0` errors/warnings**.
+Latest verified totals: **Backend `121 passed, 63 subtests`** | **AI-service `78 passed`** | **Frontend `20/20` files (`90/90` tests)** | **Build `754` modules** | **ESLint `0` errors/warnings**.
 
 ---
 
@@ -76,6 +76,6 @@ Latest verified totals: **Backend `117 passed, 63 subtests`** | **AI-service `78
 ---
 
 ## Known Limitations (Honest Scope)
-1. Official `CAL01`, `BLIND01`, `BLIND02` organiser packet files are not included locally; BLACKOUT defaults to clearly labelled `SYNTHETIC_DEMO_BLACKOUT` (`load_and_validate_packet_file()` is ready for drop-in ingestion).
+1. Official `BLIND01` & `BLIND02` ground-truth labels are held out by the organisers (by design); probabilistic Brier/LogLoss/P/R/F1 are scored strictly on `CAL01` (`calibration_truth.csv`), while `BLIND01` & `BLIND02` output causal checkpoint reconstructions and containment recommendations.
 2. Live backend `/grid` returns `crs: null, origin: null`, so live grids render via `SchematicGridCanvas` rather than fabricating geographic coordinates.
 3. Optional Adaption AutoScientist was not executed to stay within the authorised `5.0`-credit cap.

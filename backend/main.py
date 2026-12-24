@@ -28,6 +28,11 @@ from backend.services.blackout import (
     build_synthetic_calibration_stream,
     reconstruct_blackout_state,
 )
+from backend.services.blackout_official import (
+    OFFICIAL_EVAL_REPORT_PATH,
+    evaluate_official_checkpoint,
+    official_zip_available,
+)
 from backend.schemas.simulation import (
     AcknowledgeAlertRequest,
     AllocateRequest,
@@ -566,20 +571,49 @@ def list_evaluations(limit: int = Query(default=20, ge=1, le=100)):
 
 @app.get("/api/blackout/status")
 def blackout_status():
+    has_official = official_zip_available()
+    ds_state = "available_official" if has_official else "not_found_locally"
     return {
         "ok": True,
         "data": {
             "mode": "ready",
+            "official_archive_present": has_official,
+            "official_checkpoints": [18, 30, 42, 54, 66] if has_official else [],
             "supplied_datasets": {
-                "CAL01": "not_found_locally",
-                "BLIND01": "not_found_locally",
-                "BLIND02": "not_found_locally",
+                "CAL01": ds_state,
+                "BLIND01": ds_state,
+                "BLIND02": ds_state,
             },
             "synthetic_calibration_available": True,
             "strict_temporal_filter": "available_step <= current_step",
             "horizons_minutes": [30, 60],
         },
     }
+
+
+@app.get("/api/blackout/official/run")
+def blackout_official_run(
+    scenario: str = Query(default="CAL01"),
+    step: int = Query(default=18, ge=0, le=72),
+):
+    if not official_zip_available():
+        raise HTTPException(status_code=404, detail="Official BLACKOUT dataset archive not found locally")
+    try:
+        result = evaluate_official_checkpoint(scenario, step)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"ok": True, "data": result}
+
+
+@app.get("/api/blackout/official/summary")
+def blackout_official_summary():
+    if not OFFICIAL_EVAL_REPORT_PATH.is_file():
+        return {"ok": True, "available": False, "data": None}
+    try:
+        payload = json.loads(OFFICIAL_EVAL_REPORT_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"ok": True, "available": False, "data": None}
+    return {"ok": True, "available": True, "data": payload}
 
 
 @app.get("/api/blackout/demo")

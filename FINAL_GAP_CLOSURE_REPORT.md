@@ -35,9 +35,18 @@
 | ESLint (`npm.cmd run lint`) | **Passed** (`0` errors, `0` warnings) |
 | `git diff --check` | **Passed** |
 
-## 4. Remaining External Blockers
-1. **Official `CAL01`, `BLIND01`, `BLIND02` datasets:** **`BLOCKED`** (`hits=0` locally; loader ready with SHA-256 & blind-label column guard).
-2. **Authoritative GIS `crs` / `origin` metadata:** **`BLOCKED`** (`0` project GIS files across all 3 workspaces; live `/grid` returns `null`; schematic fallback preserved).
+## 4. Official BLACKOUT Dataset Integration (`PS1_THE_BLACKOUT_Wind_Shift_Datasets.zip`)
+- **Archive SHA-256:** `ecc1ed79b0552878ba48b84152e3237c7b8b811c6aa6060655dc225bc7123e08` (`15` checkpoints across `CAL01`, `BLIND01`, `BLIND02` at `T+18, 30, 42, 54, 66`).
+- **`CAL01` Mean Metrics (`5 × 4,096 = 20,480` truth rows, monotonic history + `CAL01`-calibrated spread):**
+  - `burning_now`: Brier `0.151498`, Log Loss `1.314723`, Precision `0.1003`, Recall `0.1733`, F1 `0.1267`
+  - `affected_now`: Brier **`0.245876`**, Log Loss **`2.545318`**, Precision `0.5126`, Recall `0.3835`, **F1 `0.4190`**
+  - `new_affected_30m`: Brier **`0.159135`**, Log Loss **`0.538809`**, Precision `0.0478`, Recall `0.6635`, F1 `0.0886`
+  - `new_affected_60m`: Brier **`0.397050`**, Log Loss **`1.362792`**, Precision `0.0902`, Recall `0.8634`, F1 `0.1620`
+- **`BLIND01` & `BLIND02`:** Causal reconstructions & `U1–U6` containment plans generated at all 5 checkpoints with `truth_available=False` (organiser blind labels held out).
+
+## 5. Remaining External Blockers
+1. **Live backend GIS `crs` / `origin` metadata:** **`BLOCKED`** (`0` project GIS files across all 3 workspaces; live `/grid` returns `null`; schematic fallback preserved).
+2. **`BLIND01` / `BLIND02` truth labels:** Held out by organisers by design (scored externally).
 3. **Adaption AutoScientist:** Optional experiment not executed (held within `5.0`-credit cap). Historical Adaptive Data run is verified **`completed_cached`** (`500/500`, `2.66 MB`, SHA-256 `c54776fa4d070721c3ed6b2d04526a15233574fd207371e0bdf605f50e647fd4`).
 
 ## 5. Final Submission Readiness

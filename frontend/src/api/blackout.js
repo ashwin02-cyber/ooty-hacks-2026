@@ -14,6 +14,19 @@ export async function getBlackoutDemo(step = 4, config = {}) {
   return response.data
 }
 
+export async function getBlackoutOfficialRun(scenario = 'CAL01', step = 18, config = {}) {
+  const response = await apiClient.get('/api/blackout/official/run', {
+    ...config,
+    params: { ...config?.params, scenario, step },
+  })
+  return response.data
+}
+
+export async function getBlackoutOfficialSummary(config = {}) {
+  const response = await apiClient.get('/api/blackout/official/summary', config)
+  return response.data
+}
+
 export async function reconstructBlackout(payload, config = {}) {
   const response = await apiClient.post('/api/blackout/reconstruct', payload, config)
   return response.data

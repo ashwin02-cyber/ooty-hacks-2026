@@ -179,6 +179,7 @@ def reconstruct_blackout_state(
     wind_speed_mps: float = 5.0,
     wind_direction_deg: float = 90.0,
     dataset_label: str = "SYNTHETIC_DEMO_BLACKOUT",
+    spread_rate_scale: float = 1.0,
 ) -> dict[str, Any]:
     """Reconstruct hidden wildfire state, reliability, 30m/60m forecasts, and containment plan."""
     accepted, filter_stats = filter_available_packets(packets, current_step)
@@ -216,7 +217,12 @@ def reconstruct_blackout_state(
         total_w = sum(state_weights.values()) or 1.0
         p_burn = state_weights.get("burning", 0.0) / total_w
         p_burned = state_weights.get("burned", 0.0) / total_w
-        p_aff = min(1.0, p_burn + p_burned)
+        # Cumulative affected state is monotonically informed by any historical burning/burned evidence
+        hist_affected = [
+            o.confidence for o in obs if o.reported_state in {"burning", "burned"}
+        ]
+        p_hist = max(hist_affected) * 0.9 if hist_affected else 0.0
+        p_aff = min(1.0, max(p_burn + p_burned, p_hist))
 
         has_conflict = len(seen_states) > 1
         if has_conflict:
@@ -268,7 +274,7 @@ def reconstruct_blackout_state(
     # Distinct 30-minute (3-step) and 60-minute (6-step) newly-affected probability forecasts
     rad = math.radians(wind_direction_deg)
     wind_dr, wind_dc = math.cos(rad), math.sin(rad)
-    base_spread = min(0.85, 0.22 + 0.04 * max(0.0, wind_speed_mps))
+    base_spread = min(0.85, (0.22 + 0.04 * max(0.0, wind_speed_mps)) * max(0.05, float(spread_rate_scale)))
 
     def propagate(src_prob: list[list[float]], steps: int) -> list[list[float]]:
         cur = [row[:] for row in src_prob]

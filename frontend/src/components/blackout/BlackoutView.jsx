@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getBlackoutDemo, getBlackoutStatus } from '../../api/blackout'
+import { getBlackoutDemo, getBlackoutOfficialRun, getBlackoutStatus } from '../../api/blackout'
 import ProvenanceBanner from '../ProvenanceBanner'
 
 const GRID_LAYERS = [
@@ -104,23 +104,33 @@ function BlackoutProbabilityCanvas({ grids }) {
   )
 }
 
+const OFFICIAL_STEPS = [18, 30, 42, 54, 66]
+const SYNTHETIC_STEPS = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+
 export default function BlackoutView({ backendConnected = false }) {
+  const [source, setSource] = useState('SYNTHETIC')
   const [step, setStep] = useState(4)
   const [status, setStatus] = useState(null)
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
-  const loadBlackout = useCallback(async (targetStep) => {
+  const loadBlackout = useCallback(async (targetSource, targetStep) => {
     setLoading(true)
     setError(null)
     try {
-      const [stRes, demoRes] = await Promise.all([
-        getBlackoutStatus(),
-        getBlackoutDemo(targetStep),
-      ])
-      setStatus(stRes?.data || stRes)
-      setResult(demoRes?.data || demoRes)
+      const stRes = await getBlackoutStatus()
+      const stData = stRes?.data || stRes
+      setStatus(stData)
+
+      if (targetSource !== 'SYNTHETIC' && stData?.official_archive_present) {
+        const validStep = OFFICIAL_STEPS.includes(targetStep) ? targetStep : 18
+        const offRes = await getBlackoutOfficialRun(targetSource, validStep)
+        setResult(offRes?.data || offRes)
+      } else {
+        const demoRes = await getBlackoutDemo(targetStep)
+        setResult(demoRes?.data || demoRes)
+      }
     } catch (err) {
       setError(err?.message || 'Failed to load BLACKOUT reconstruction from backend')
     } finally {
@@ -130,10 +140,19 @@ export default function BlackoutView({ backendConnected = false }) {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadBlackout(step)
+      loadBlackout(source, step)
     }, 0)
     return () => clearTimeout(timer)
-  }, [step, loadBlackout])
+  }, [source, step, loadBlackout])
+
+  const handleSourceChange = (nextSource) => {
+    setSource(nextSource)
+    setStep(nextSource === 'SYNTHETIC' ? 4 : 18)
+  }
+
+  const isOfficial = Boolean(result?.is_official_dataset)
+  const stepOptions = source === 'SYNTHETIC' ? SYNTHETIC_STEPS : OFFICIAL_STEPS
+  const calMetrics = result?.calibration_metrics
 
   const summary = result?.reconstruction_summary
   const filter = result?.temporal_filter
@@ -155,7 +174,23 @@ export default function BlackoutView({ backendConnected = false }) {
               estimation, uncertainty, distinct 30m/60m forecasts, and containment prioritisation
             </p>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            {status?.official_archive_present && (
+              <label style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span>Dataset</span>
+                <select
+                  value={source}
+                  onChange={(e) => handleSourceChange(e.target.value)}
+                  className="fl-select-inline coord"
+                  aria-label="BLACKOUT dataset source"
+                >
+                  <option value="CAL01">OFFICIAL: CAL01 (Calibration)</option>
+                  <option value="BLIND01">OFFICIAL: BLIND01 (Blind)</option>
+                  <option value="BLIND02">OFFICIAL: BLIND02 (Blind)</option>
+                  <option value="SYNTHETIC">SYNTHETIC_DEMO_BLACKOUT</option>
+                </select>
+              </label>
+            )}
             <label style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <span>Checkpoint step</span>
               <select
@@ -164,7 +199,7 @@ export default function BlackoutView({ backendConnected = false }) {
                 className="fl-select-inline coord"
                 aria-label="BLACKOUT checkpoint step"
               >
-                {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                {stepOptions.map((s) => (
                   <option key={s} value={s}>
                     T+{String(s).padStart(2, '0')} ({s * 10} min)
                   </option>
@@ -174,7 +209,7 @@ export default function BlackoutView({ backendConnected = false }) {
             <button
               type="button"
               className="fl-btn"
-              onClick={() => loadBlackout(step)}
+              onClick={() => loadBlackout(source, step)}
               disabled={loading}
             >
               {loading ? 'Loading…' : 'Refresh'}
@@ -183,9 +218,15 @@ export default function BlackoutView({ backendConnected = false }) {
         </header>
 
         <ProvenanceBanner
-          isDemonstration={true}
+          isDemonstration={!isOfficial}
           backendConnected={backendConnected}
-          incompleteNotice="Organiser CAL01/BLIND01/BLIND02 datasets are not present locally. Displaying SYNTHETIC_DEMO_BLACKOUT benchmark stream."
+          incompleteNotice={
+            isOfficial
+              ? `Loaded official ${result.scenario_id} (${result.split} split, SHA-256 ${String(result.archive_sha256 || '').slice(0, 12)}…). Strict available_step ≤ ${result.current_step} causal gate enforced.`
+              : status?.official_archive_present
+                ? 'Showing SYNTHETIC_DEMO_BLACKOUT stream. Switch Dataset selector above to inspect official CAL01, BLIND01, or BLIND02.'
+                : 'Organiser CAL01/BLIND01/BLIND02 datasets are not present locally. Displaying SYNTHETIC_DEMO_BLACKOUT benchmark stream.'
+          }
         />
 
         {error && (
@@ -281,6 +322,45 @@ export default function BlackoutView({ backendConnected = false }) {
 
         {result?.probability_grids && (
           <BlackoutProbabilityCanvas grids={result.probability_grids} />
+        )}
+
+        {calMetrics && (
+          <section className="sheet-section" style={{ marginTop: 14 }}>
+            <div className="sheet-section-head">
+              <h2>Official checkpoint evaluation metrics</h2>
+              <span className="coord">{result.scenario_id} · {result.split}</span>
+            </div>
+            {calMetrics.truth_available ? (
+              <table className="ops-table">
+                <thead>
+                  <tr>
+                    <th>Target</th>
+                    <th>Brier</th>
+                    <th>Log Loss</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {['burning_now', 'affected_now', 'new_affected_30m', 'new_affected_60m'].map((t) => (
+                    <tr key={t}>
+                      <td className="coord">{t}</td>
+                      <td className="coord">{calMetrics[t]?.brier_score}</td>
+                      <td className="coord">{calMetrics[t]?.log_loss}</td>
+                      <td className="coord">{calMetrics[t]?.precision}</td>
+                      <td className="coord">{calMetrics[t]?.recall}</td>
+                      <td className="coord">{calMetrics[t]?.f1_score}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="fl-muted-inline" style={{ margin: 0, fontSize: 13 }}>
+                {calMetrics.reason}
+              </p>
+            )}
+          </section>
         )}
 
         <section className="sheet-section" style={{ marginTop: 14 }}>

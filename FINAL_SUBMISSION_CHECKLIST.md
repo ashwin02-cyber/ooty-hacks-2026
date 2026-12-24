@@ -26,6 +26,6 @@
 
 - **Completed Locally (`100%` of locally achievable scope):** FireEngine (`64Ã—64`, `100m`, `10-min`), FastAPI backend + CUDA/CPU AI service, v2.0.0 5-model pipeline (`rf_warm_start_finetuned`, `Macro F1: 0.4288`, `ROC-AUC: 0.6909`, `frp_mw` excluded), 10-seed optimisation (`9/10` wins, `-60.84%` mean burned area), full `64Ã—64` BLACKOUT 5-layer reconstruction & forecasting, Adaption `completed_cached` (`500/500`, `2.66 MB`, SHA-256 `c54776fa4d070721c3ed6b2d04526a15233574fd207371e0bdf605f50e647fd4`), 7-tab workstation UI + offline launcher.
 - **Externally Blocked (Not Fabricated):**
-  1. Official `CAL01`, `BLIND01`, `BLIND02` organiser datasets (`hits=0` locally; loader ready).
+  1. `BLIND01` & `BLIND02` ground-truth labels held out by organisers (official archive `CAL01` is scored; `BLIND01`/`BLIND02` generate causal predictions only).
   2. Live backend GIS `crs` / `origin` metadata (`crs: null, origin: null`; `SchematicGridCanvas` active).
   3. Adaption AutoScientist experiment (optional, held within `5.0`-credit cap).
