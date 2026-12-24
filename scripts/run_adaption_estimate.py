@@ -78,10 +78,10 @@ def main() -> int:
     uploaded_at = datetime.now(timezone.utc).isoformat()
     print(f"UPLOAD_OK: dataset_id={dataset_id} status={upload_status}")
 
-    # Phase 3: Zero-credit estimation ONLY
+    # Phase 3: Zero-credit estimation ONLY (exact ColumnMapping schema: completion, not response)
     estimate_resp = client.datasets.adapt(
         dataset_id=dataset_id,
-        column_mapping={"prompt": "prompt", "response": "response"},
+        column_mapping={"prompt": "prompt", "completion": "response"},
         training_type="instruction_dataset",
         job_specification={"max_rows": row_count},
         estimate=True,
@@ -112,7 +112,7 @@ def main() -> int:
         "source_prepared_csv": str(PREPARED_CSV),
         "rows": row_count,
         "training_type": "instruction_dataset",
-        "column_mapping": {"prompt": "prompt", "response": "response"},
+        "column_mapping": {"prompt": "prompt", "completion": "response"},
         "contains_blind_labels": False,
         "note": "Zero-credit estimate completed via adaption==0.21.0. Paid adaptation NOT started.",
     }

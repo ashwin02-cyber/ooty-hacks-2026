@@ -14,6 +14,14 @@ __pycache__/
 *.pth
 *.onnx
 *.h5
+*.joblib
+
+# Logs, backups, and large generated CSV artifacts
+*.bak
+logs/
+data/synthetic/*.csv
+data/adaption_prepared/*.csv
+data/adaption_cache/*.csv
 
 # Databases and runtime data
 *.db

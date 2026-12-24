@@ -108,3 +108,47 @@ def test_blackout_reconstruct_endpoint_validation():
     assert bad_step.status_code == 400
     bad_pkt = client.post("/api/blackout/reconstruct", json={"current_step": 1, "packets": [{"packet_id": "X"}]})
     assert bad_pkt.status_code == 400
+
+
+def test_score_blackout_predictions_computes_brier_logloss_precision_recall():
+    from backend.services.blackout import GRID_SIZE, score_blackout_predictions
+
+    probs = [[0.0] * GRID_SIZE for _ in range(GRID_SIZE)]
+    probs[10][10] = 0.9
+    probs[10][11] = 0.8
+    probs[10][12] = 0.1
+    truth = {(10, 10), (10, 12)}
+    metrics = score_blackout_predictions(probs, truth, threshold=0.5)
+    assert metrics["n_cells"] == GRID_SIZE * GRID_SIZE
+    assert metrics["tp"] == 1
+    assert metrics["fp"] == 1
+    assert metrics["fn"] == 1
+    assert metrics["precision"] == 0.5
+    assert metrics["recall"] == 0.5
+    assert 0.0 < metrics["brier_score"] < 0.001
+    assert 0.0 < metrics["log_loss"] < 0.01
+
+
+def test_full_64x64_probability_grids_shape_bounds_distinct_and_leakage_free():
+    import math
+    from backend.services.blackout import GRID_SIZE
+
+    base = build_synthetic_calibration_stream()
+    r1 = reconstruct_blackout_state(base, current_step=4)
+    r2 = reconstruct_blackout_state(
+        base + [SensorPacket("ADV-FUT", "SNS-A1", 5, 5, event_step=4, available_step=9, reported_state="burning", confidence=0.99)],
+        current_step=4,
+    )
+    grids = r1["probability_grids"]
+    assert grids["rows"] == GRID_SIZE == 64
+    assert grids["cols"] == GRID_SIZE == 64
+    keys = ("active_burning", "cumulative_affected", "newly_affected_30m", "newly_affected_60m", "uncertainty")
+    for k in keys:
+        g = grids[k]
+        assert len(g) == GRID_SIZE
+        assert all(len(row) == GRID_SIZE for row in g)
+        assert all(math.isfinite(v) and 0.0 <= v <= 1.0 for row in g for v in row)
+    # 30m and 60m probability grids must be genuinely distinct
+    assert grids["newly_affected_30m"] != grids["newly_affected_60m"]
+    # Zero future leakage across ALL 5 full 64x64 grids
+    assert grids == r2["probability_grids"]

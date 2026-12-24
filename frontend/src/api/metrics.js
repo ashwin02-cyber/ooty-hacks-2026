@@ -50,3 +50,12 @@ export async function getIntensityModelEvaluation(config = {}) {
   const response = await apiClient.get('/api/models/intensity-evaluation', config)
   return response.data
 }
+
+/**
+ * Run live FIRELINE v2.0.0 wildfire intensity prediction.
+ * Endpoint: POST /api/models/predict-intensity
+ */
+export async function predictWildfireIntensity(payload, config = {}) {
+  const response = await apiClient.post('/api/models/predict-intensity', payload, config)
+  return response.data
+}

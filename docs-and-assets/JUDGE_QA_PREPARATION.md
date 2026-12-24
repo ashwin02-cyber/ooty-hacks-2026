@@ -1,0 +1,32 @@
+# FIRELINE + THE BLACKOUT — Judge Q&A Preparation (30 Technical Questions)
+
+1. **Why use a physics-based cellular automaton instead of pure ML?** — FireEngine enforces physical invariants (fuel, moisture, wind, slope, containment) and deterministic reproducibility even with zero external APIs or training data.
+2. **Why pair it with predictive AI?** — The ML model estimates intensity class probabilities (`Low`/`Moderate`/`High`/`Extreme`) and risk scores from weather + brightness conditions independently of the CA rules.
+3. **Why did you exclude `frp_mw` from training?** — Fire Radiative Power (`frp_mw`) directly defines/leaks the intensity target; excluding it prevents inflated, unusable accuracy.
+4. **How are probabilities calculated?** — `predict_proba()` over the 220-tree `RandomForestClassifier` ensemble; verified finite, non-negative, summing to `1.0` (`max_sum_err = 8.88e-16`).
+5. **Are those probabilities calibrated?** — We measure and report Brier score (`0.6477`) and Log Loss (`1.1498`) honestly and label them model probabilities, not guaranteed real-world probabilities.
+6. **Is `rf_warm_start_finetuned` neural-network fine-tuning?** — No. It is strictly **incremental ensemble training** (`warm_start=True`: `120` trees on real `2024` + `100` trees on balanced real/synthetic `2024`).
+7. **Why isn't `Macro F1` above 0.90?** — Because `frp_mw` is excluded and we evaluate on a strict future-year temporal holdout (`2024 → 2025`, `7,797` unseen rows) rather than a leaky random split.
+8. **What is the difference between event step and available step?** — `event_step` is when a sensor measured a condition; `available_step` is when the delayed packet arrived. BLACKOUT filters strictly by `available_step <= current_step`.
+9. **How do you prove zero future-data leakage?** — Automated test `test_zero_future_leakage_invariance` injects future packets (`available_step > current_step`) and asserts identical reconstruction summary and forecasts.
+10. **How does BLACKOUT handle duplicate packets?** — Deduplicates by `packet_id` inside `filter_available_packets()` and counts ignored duplicates in sensor health metrics.
+11. **How does BLACKOUT handle implausible sensor values?** — Rejects coordinates outside `0–63`, non-finite values, temperatures outside `[-30, 1200] °C`, humidity outside `[0, 100]%`, and confidence outside `[0, 1]`.
+12. **What triggers sensor dropout vs degraded status?** — Silence for `4+` steps or reliability `< 0.45` triggers `dropout`; conflicts, implausible packets, or reliability `< 0.78` triggers `degraded`.
+13. **Are unknown cells ever marked confirmed burning?** — No. Unobserved cells retain default high uncertainty (`0.85`) and are never labelled `confirmed_burning`.
+14. **How are conflicting sensor observations handled?** — Latest-step disagreements flag the cell `conflicting`, penalise involved sensors' reliability scores, and increase cell uncertainty (`×0.65` confidence factor).
+15. **How are the 30-minute and 60-minute forecasts distinct?** — Separate noisy-OR spatial propagations run for `3` steps (`30 min`) and `6` steps (`60 min`) from the reconstructed probability grid, reporting newly affected cells above `15%`.
+16. **Why don't you show official `CAL01`/`BLIND01`/`BLIND02` scores?** — Exhaustive local search confirmed those organiser files are absent (`hits=0`). We refuse to fabricate benchmark numbers; `load_and_validate_packet_file()` is ready for drop-in ingestion.
+17. **How does `load_and_validate_packet_file()` prevent blind-label leakage?** — It computes SHA-256 provenance, checks required columns, and raises `ValueError` on blind/ground-truth label columns unless explicitly opted in for offline scoring.
+18. **How does resource optimisation work?** — `allocate_optimised` ranks targets by risk priority, zone importance weight, and downwind alignment, then matches available units considering distance and remaining capacity.
+19. **Is it mathematically globally optimal?** — No; it is explicitly documented as a multi-factor greedy heuristic.
+20. **Why did `seed=42` perform worse than baseline?** — On `seed=42`, baseline burned `190.0 ha` vs `233.0 ha` optimised. Across 5 seeds (`42, 7, 13, 21, 99`), optimised won **`4/5` seeds** and cut mean burned area from **`131.8 ha` → `60.0 ha` (`-54.5%`)**.
+21. **Why did you reject joint pair-matching?** — Benchmarking it on the same 5 seeds increased mean burned area from `60.0 ha` → `167.6 ha` (`3/5` wins), so we scientifically rejected it.
+22. **How are unit operational constraints enforced?** — Tracks availability, movement range (no teleporting), remaining resource capacity, cooldown ticks, and human approval gate before dispatch execution.
+23. **Why does live Tactical Map use a schematic grid?** — Backend `/grid` returns `crs: null, origin: null`. Rather than inventing Nilgiris coordinates for live backend cells, we render `SchematicGridCanvas`.
+24. **Where does the Mudumalai map appear?** — Only in clearly labelled **Demo Mode**, with an explicit note that reserve-boundary polygon containment is unverified.
+25. **What happens if the AI service (`:8001`) crashes?** — Backend catches timeouts/errors gracefully, keeps FireEngine stepping uninterrupted, and marks AI assessments unavailable instead of fabricating `LOW` risk.
+26. **What did Adaption AI actually execute?** — A real Adaptive Data enrichment job (`output_dataset_id: f47cffc5-fc9b-4130-8cbd-210d6dec480c`, `500/500` rows, `2.66 MB` CSV, `SHA-256: c54776fa4d070721c3ed6b2d04526a15233574fd207371e0bdf605f50e647fd4`).
+27. **Why does Adaption say `DISCONNECTED` if it completed?** — Historical execution (`COMPLETED`, offline artifact `AVAILABLE`) is decoupled from current API key status (`DISCONNECTED` because `ADAPTION_API_KEY` is not set in the server process).
+28. **Was AutoScientist executed?** — No; intentionally held to stay strictly within the authorised `5.0`-credit cap.
+29. **How does the app work offline?** — Local FastAPI + SQLite + `fireline_intensity_v2.joblib` + `adapted_fireline_500.csv` + `manifest.json` + local Vite frontend require zero internet access after startup.
+30. **Why keep three separate workspaces?** — Workspace A (`E:\OotyHacks2026`) holds the AI/ML venv & original service, Workspace B (`E:\ooty-hacks-2026-regression`) is the integrated release branch, and Workspace C (`E:\ooty-hacks-2026`) preserves earlier uncommitted redesign work untouched.

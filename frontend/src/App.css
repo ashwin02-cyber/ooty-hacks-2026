@@ -8,26 +8,37 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 
-  /* Charcoal GIS Frame */
-  --frame-bg: #1b1f1e;
-  --frame-surface: #222725;
-  --frame-border: #313835;
-  --frame-text: #e6e8e6;
-  --frame-muted: #98a19d;
+  /* Operational Charcoal & Muted Forest Frame */
+  --frame-bg: #161b19;
+  --frame-nav-bg: #1c2220;
+  --frame-surface: #232a27;
+  --frame-border: #2f3834;
+  --frame-text: #eaedea;
+  --frame-muted: #9aa5a0;
 
   /* Operational Sheet (Light Neutral Paper) */
-  --sheet-bg: #f3f3ef;
-  --sheet-subtle: #eaeae4;
-  --sheet-border: #d6d8d2;
-  --sheet-border-strong: #bfc3bc;
-  --ink: #141715;
-  --ink-secondary: #3b433f;
-  --ink-muted: #58605c;
+  --sheet-bg: #f5f5f1;
+  --sheet-subtle: #ebece6;
+  --sheet-border: #d5d8d1;
+  --sheet-border-strong: #bcc1b8;
+  --ink: #141816;
+  --ink-secondary: #39423d;
+  --ink-muted: #56605a;
 
   /* Semantic Wildfire Palette */
   --fire-red: #c4372d;
   --fire-amber: #b86e18;
-  --contain-green: #27734f;
+  --fire-amber-bright: #d98e2b;
+  --contain-green: #26704c;
+
+  /* 8px Spacing Scale & Geometry */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --header-h: 82px;
 
   --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 }
@@ -51,6 +62,25 @@ button {
   cursor: pointer;
 }
 
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--fire-amber-bright);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 .coord {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
@@ -64,26 +94,34 @@ button {
 }
 
 /* =========================================================
-   TOP APPLICATION BAR (Charcoal Frame)
+   TOP APPLICATION BAR — Two-Row Operational Chrome
+   Row 1: Brand + Live Simulation & Backend Provenance Status
+   Row 2: Dedicated 7-Tab Primary Navigation Rail (Zero Overlap)
    ========================================================= */
 .fl-header {
-  height: 50px;
-  padding: 0 18px;
   background: var(--frame-bg);
   border-bottom: 1px solid var(--frame-border);
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  flex-direction: column;
   position: sticky;
   top: 0;
   z-index: 1000;
 }
 
+.fl-topbar {
+  min-height: 42px;
+  padding: 6px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  border-bottom: 1px solid rgba(47, 56, 52, 0.7);
+}
+
 .fl-header-left {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -97,50 +135,71 @@ button {
 .fl-brand-name {
   font-weight: 600;
   font-size: 15px;
-  letter-spacing: 0.08em;
-  color: var(--frame-text);
+  letter-spacing: 0.1em;
+  color: #ffffff;
 }
 
 .fl-brand-sub {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--frame-muted);
+  letter-spacing: 0.01em;
 }
 
 .fl-nav {
+  height: 40px;
+  padding: 0 12px;
+  background: var(--frame-nav-bg);
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 4px;
-  height: 50px;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 .fl-nav-tab {
   height: 100%;
-  padding: 0 12px;
+  padding: 0 14px;
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
   color: var(--frame-muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
+  letter-spacing: 0.01em;
   white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
 }
 
 .fl-nav-tab:hover {
   color: var(--frame-text);
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .fl-nav-tab.active {
-  color: var(--frame-text);
-  border-bottom-color: #d4882a;
+  color: #ffffff;
+  font-weight: 600;
+  border-bottom-color: var(--fire-amber-bright);
+  background: rgba(217, 142, 43, 0.07);
 }
 
 .fl-header-right {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 13px;
+  gap: 10px;
+  font-size: 12px;
   color: var(--frame-muted);
   white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.fl-sim-badge {
+  padding: 2px 8px;
+  background: var(--frame-surface);
+  border: 1px solid var(--frame-border);
+  border-radius: 2px;
+  color: var(--frame-text);
+  font-size: 12px;
 }
 
 .fl-status-sep {
@@ -150,7 +209,7 @@ button {
 .fl-provenance {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   color: var(--frame-text);
 }
 
@@ -158,7 +217,8 @@ button {
   width: 7px;
   height: 7px;
   border-radius: 1px;
-  background: #d4882a;
+  background: var(--fire-amber-bright);
+  flex-shrink: 0;
 }
 
 .fl-dot.online {
@@ -166,25 +226,33 @@ button {
 }
 
 .fl-retry-btn {
-  margin-left: 4px;
-  padding: 2px 8px;
+  margin-left: 2px;
+  padding: 3px 10px;
   background: var(--frame-surface);
-  border: 1px solid var(--frame-border);
+  border: 1px solid #3c4742;
   border-radius: 2px;
   color: var(--frame-text);
   font-size: 12px;
+  font-weight: 500;
   line-height: 1.3;
+  transition: background-color 120ms ease, border-color 120ms ease;
 }
 
-.fl-retry-btn:hover {
-  background: #2b312f;
+.fl-retry-btn:hover:not(:disabled) {
+  background: #2d3632;
+  border-color: #4f5e57;
+}
+
+.fl-retry-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* Error Boundary & Empty States */
 .error-fallback {
   background: var(--sheet-bg);
   color: var(--ink);
-  min-height: calc(100vh - 50px);
+  min-height: calc(100vh - var(--header-h));
   display: grid;
   place-items: center;
   padding: 24px;
@@ -281,9 +349,9 @@ button {
    ========================================================= */
 .overview-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 470px;
-  height: calc(100vh - 50px);
-  min-height: 580px;
+  grid-template-columns: minmax(0, 1.45fr) minmax(380px, 460px);
+  height: calc(100vh - var(--header-h));
+  min-height: 560px;
 }
 
 .map-column {
@@ -539,7 +607,7 @@ button {
 .tactical-split {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  height: calc(100vh - 50px);
+  height: calc(100vh - var(--header-h));
   min-height: 540px;
 }
 
@@ -648,6 +716,26 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* Light-surface override: ensure high-contrast ink on operational paper sheets */
+.analytics-wrap .kv-grid,
+.incident-sheet .kv-grid {
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  gap: 8px 18px;
+}
+
+.analytics-wrap .kv-grid dt,
+.incident-sheet .kv-grid dt {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.analytics-wrap .kv-grid dd,
+.incident-sheet .kv-grid dd {
+  color: var(--ink);
+  text-align: left;
+  font-weight: 500;
+}
+
 .map-overlay-legend {
   position: absolute;
   bottom: 12px;
@@ -671,7 +759,7 @@ button {
 .analytics-wrap {
   background: var(--sheet-bg);
   color: var(--ink);
-  min-height: calc(100vh - 50px);
+  min-height: calc(100vh - var(--header-h));
 }
 
 .analytics-page {
@@ -821,10 +909,16 @@ button {
 }
 
 /* Responsive */
-@media (max-width: 1080px) {
+@media (max-width: 1280px) {
   .fl-brand-sub {
     display: none;
   }
+  .overview-split {
+    grid-template-columns: minmax(0, 1.25fr) minmax(340px, 420px);
+  }
+}
+
+@media (max-width: 1080px) {
   .overview-split {
     grid-template-columns: 1fr;
     height: auto;
@@ -857,16 +951,13 @@ button {
   }
   .fl-nav {
     display: none;
-    position: absolute;
-    top: 50px;
-    left: 0;
-    right: 0;
     height: auto;
     flex-direction: column;
     align-items: stretch;
     background: var(--frame-bg);
-    border-bottom: 1px solid var(--frame-border);
+    border-top: 1px solid var(--frame-border);
     padding: 8px 16px;
+    overflow-x: visible;
   }
   .fl-nav.open {
     display: flex;

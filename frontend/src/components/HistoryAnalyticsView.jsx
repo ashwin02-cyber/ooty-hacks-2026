@@ -1,4 +1,30 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { getIntensityModelEvaluation } from '../api/metrics'
+import ScenarioRiskPanel from './ScenarioRiskPanel'
+
+function escapeCsvCell(value) {
+  const str = value == null ? '' : String(value)
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`
+  }
+  return str
+}
+
+function downloadCsv(filename, headers, rows) {
+  const lines = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((row) => headers.map((h) => escapeCsvCell(row[h])).join(',')),
+  ]
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
 import {
   ResponsiveContainer,
   AreaChart,
@@ -28,6 +54,131 @@ const TOOLTIP_STYLE = {
   borderRadius: '2px',
   fontSize: '13px',
   color: '#181b19',
+}
+
+function IntensityEvaluationSection() {
+  const [state, setState] = useState({ loading: true, available: false, data: null, error: null })
+
+  useEffect(() => {
+    let active = true
+    const timer = setTimeout(async () => {
+      try {
+        const res = await getIntensityModelEvaluation()
+        if (!active) return
+        setState({
+          loading: false,
+          available: Boolean(res?.available && res?.data),
+          data: res?.data || null,
+          error: null,
+        })
+      } catch (err) {
+        if (!active) return
+        setState({
+          loading: false,
+          available: false,
+          data: null,
+          error: err?.message || 'Unable to load wildfire intensity model evaluation.',
+        })
+      }
+    }, 0)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [])
+
+  return (
+    <section style={{ marginTop: 18 }}>
+      <div className="log-header">
+        <div>
+          <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
+            Wildfire Intensity ML Evaluation (Temporal Holdout)
+          </h3>
+          <p style={{ margin: '4px 0 0', fontSize: 13, color: '#58605c' }}>
+            {state.data
+              ? `${state.data.split_strategy} · Train: ${state.data.train_rows} · Val: ${state.data.val_rows}${
+                  state.data.model_version ? ` · v${state.data.model_version}` : ''
+                }${
+                  state.data.inference_ms_per_sample != null
+                    ? ` · ${Number(state.data.inference_ms_per_sample).toFixed(4)} ms/sample`
+                    : ''
+                }`
+              : 'Read-only evaluation artifact from backend /api/models/intensity-evaluation'}
+          </p>
+        </div>
+        {state.data?.frp_mw_excluded_to_avoid_target_leakage && (
+          <span className="coord" style={{ fontSize: 12, color: '#27734f' }}>
+            frp_mw excluded (no target leakage)
+          </span>
+        )}
+      </div>
+
+      {state.loading && (
+        <div className="empty-state-note">Loading wildfire intensity model evaluation…</div>
+      )}
+
+      {!state.loading && state.error && (
+        <div className="fl-error-banner" role="alert">
+          {state.error}
+        </div>
+      )}
+
+      {!state.loading && !state.error && !state.available && (
+        <div className="empty-state-note">
+          Model evaluation artifact unavailable (no metrics fabricated).
+        </div>
+      )}
+
+      {!state.loading && state.available && state.data && (
+        <div style={{ width: '100%', overflowX: 'auto' }}>
+          <table className="ops-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Accuracy</th>
+                <th>Macro F1</th>
+                <th>Weighted F1</th>
+                <th>ROC-AUC</th>
+                <th>Low F1</th>
+                <th>Extreme F1</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(state.data.model_comparison || []).map((row) => {
+                const isSelected = row.model_name === state.data.selected_model
+                return (
+                  <tr key={row.model_name}>
+                    <td className="coord">
+                      {row.model_name}
+                      {isSelected ? ' (selected)' : ''}
+                    </td>
+                    <td className="coord">{Number(row.val_accuracy).toFixed(4)}</td>
+                    <td className="coord">{Number(row.val_macro_f1).toFixed(4)}</td>
+                    <td className="coord">{Number(row.val_weighted_f1).toFixed(4)}</td>
+                    <td className="coord">
+                      {row.val_roc_auc_ovr_macro != null
+                        ? Number(row.val_roc_auc_ovr_macro).toFixed(4)
+                        : '—'}
+                    </td>
+                    <td className="coord">
+                      {row.per_class?.Low?.f1_score != null
+                        ? Number(row.per_class.Low.f1_score).toFixed(4)
+                        : '—'}
+                    </td>
+                    <td className="coord">
+                      {row.per_class?.Extreme?.f1_score != null
+                        ? Number(row.per_class.Extreme.f1_score).toFixed(4)
+                        : '—'}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
 }
 
 export default function HistoryAnalyticsView({
@@ -196,6 +347,34 @@ export default function HistoryAnalyticsView({
                 </p>
               </div>
               <div style={{ display: 'inline-flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="fl-btn"
+                  disabled={evaluations.length === 0}
+                  onClick={() =>
+                    downloadCsv(
+                      'fireline-evaluations-history.csv',
+                      [
+                        'evaluation_id',
+                        'scenario_name',
+                        'steps',
+                        'baseline_burned_ha',
+                        'optimised_burned_ha',
+                        'created_at',
+                      ],
+                      evaluations.map((ev) => ({
+                        evaluation_id: ev.evaluation_id,
+                        scenario_name: ev.scenario_name,
+                        steps: ev.steps,
+                        baseline_burned_ha: ev.baseline?.burned_area_ha ?? '',
+                        optimised_burned_ha: ev.optimised?.burned_area_ha ?? '',
+                        created_at: ev.created_at,
+                      }))
+                    )
+                  }
+                >
+                  Download CSV
+                </button>
                 {onRefreshEvaluations && (
                   <button
                     type="button"
@@ -286,6 +465,10 @@ export default function HistoryAnalyticsView({
               </table>
             </div>
           </section>
+
+          <IntensityEvaluationSection />
+
+          <ScenarioRiskPanel />
         </div>
       </div>
     )

@@ -1,0 +1,184 @@
+{
+  "generated_at": "2026-12-24T06:40:56.533556+00:00",
+  "blackout_synthetic_benchmark": {
+    "benchmark_label": "SYNTHETIC_BENCHMARK_NOT_OFFICIAL",
+    "seed": 42,
+    "checkpoint_step": 4,
+    "full_grid_scored": true,
+    "temporal_filter": {
+      "current_step": 4,
+      "total_input_packets": 268,
+      "accepted_packets": 28,
+      "future_packets_blocked": 240,
+      "duplicate_packets_ignored": 0,
+      "invalid_coordinate_packets": 0,
+      "implausible_packets_rejected": 0
+    },
+    "reconstruction_summary": {
+      "observed_cells": 17,
+      "unobserved_cells": 4079,
+      "confirmed_burning_cells": 16,
+      "confirmed_burned_cells": 0,
+      "estimated_burning_cells": 1,
+      "conflicting_cells": 1,
+      "mean_uncertainty": 0.8466,
+      "confirmed_burning_area_ha": 16.0,
+      "estimated_burning_area_ha": 1.0
+    },
+    "temporal_leakage_invariance_passed": true,
+    "horizons_distinct": true,
+    "active_burning_scores": {
+      "n_cells": 4096,
+      "positive_cells": 26,
+      "threshold": 0.5,
+      "brier_score": 0.001965,
+      "log_loss": 0.00836,
+      "precision": 0.9412,
+      "recall": 0.6154,
+      "tp": 16,
+      "fp": 1,
+      "fn": 10
+    },
+    "horizon_30m_scores": {
+      "n_cells": 4096,
+      "positive_cells": 40,
+      "threshold": 0.25,
+      "brier_score": 0.011487,
+      "log_loss": 0.037186,
+      "precision": 0.32,
+      "recall": 1.0,
+      "tp": 40,
+      "fp": 85,
+      "fn": 0
+    },
+    "horizon_60m_scores": {
+      "n_cells": 4096,
+      "positive_cells": 104,
+      "threshold": 0.25,
+      "brier_score": 0.03123,
+      "log_loss": 0.198097,
+      "precision": 0.3662,
+      "recall": 1.0,
+      "tp": 104,
+      "fp": 180,
+      "fn": 0
+    },
+    "ground_truth_counts": {
+      "burning_t4": 26,
+      "newly_affected_30m_t7": 40,
+      "newly_affected_60m_t10": 104
+    },
+    "note": "Evaluated on deterministic synthetic FireEngine ground truth ONLY. NOT official CAL01, BLIND01, or BLIND02 organiser results."
+  },
+  "multiseed_optimisation_10_seeds": {
+    "n_seeds": 10,
+    "steps_per_run": 24,
+    "wins": 9,
+    "win_rate": 0.9,
+    "baseline_mean_burned_ha": 99.6,
+    "optimised_mean_burned_ha": 39.0,
+    "mean_reduction_ha": 60.6,
+    "mean_reduction_pct": 60.84,
+    "baseline_median_burned_ha": 113.0,
+    "optimised_median_burned_ha": 17.5,
+    "baseline_std_burned_ha": 59.95,
+    "optimised_std_burned_ha": 65.64,
+    "baseline_mean_travel": 209.5,
+    "optimised_mean_travel": 148.1,
+    "baseline_mean_resource": 1062.0,
+    "optimised_mean_resource": 450.0,
+    "per_seed": [
+      {
+        "seed": 42,
+        "baseline_burned_ha": 190.0,
+        "optimised_burned_ha": 233.0,
+        "delta_ha": 43.0,
+        "optimised_won": false,
+        "baseline_travel": 295,
+        "optimised_travel": 362
+      },
+      {
+        "seed": 7,
+        "baseline_burned_ha": 178.0,
+        "optimised_burned_ha": 18.0,
+        "delta_ha": -160.0,
+        "optimised_won": true,
+        "baseline_travel": 271,
+        "optimised_travel": 108
+      },
+      {
+        "seed": 13,
+        "baseline_burned_ha": 104.0,
+        "optimised_burned_ha": 17.0,
+        "delta_ha": -87.0,
+        "optimised_won": true,
+        "baseline_travel": 270,
+        "optimised_travel": 116
+      },
+      {
+        "seed": 21,
+        "baseline_burned_ha": 134.0,
+        "optimised_burned_ha": 20.0,
+        "delta_ha": -114.0,
+        "optimised_won": true,
+        "baseline_travel": 249,
+        "optimised_travel": 114
+      },
+      {
+        "seed": 99,
+        "baseline_burned_ha": 53.0,
+        "optimised_burned_ha": 12.0,
+        "delta_ha": -41.0,
+        "optimised_won": true,
+        "baseline_travel": 160,
+        "optimised_travel": 101
+      },
+      {
+        "seed": 3,
+        "baseline_burned_ha": 130.0,
+        "optimised_burned_ha": 31.0,
+        "delta_ha": -99.0,
+        "optimised_won": true,
+        "baseline_travel": 253,
+        "optimised_travel": 211
+      },
+      {
+        "seed": 17,
+        "baseline_burned_ha": 122.0,
+        "optimised_burned_ha": 42.0,
+        "delta_ha": -80.0,
+        "optimised_won": true,
+        "baseline_travel": 227,
+        "optimised_travel": 209
+      },
+      {
+        "seed": 29,
+        "baseline_burned_ha": 6.0,
+        "optimised_burned_ha": 2.0,
+        "delta_ha": -4.0,
+        "optimised_won": true,
+        "baseline_travel": 85,
+        "optimised_travel": 65
+      },
+      {
+        "seed": 55,
+        "baseline_burned_ha": 60.0,
+        "optimised_burned_ha": 6.0,
+        "delta_ha": -54.0,
+        "optimised_won": true,
+        "baseline_travel": 173,
+        "optimised_travel": 90
+      },
+      {
+        "seed": 88,
+        "baseline_burned_ha": 19.0,
+        "optimised_burned_ha": 9.0,
+        "delta_ha": -10.0,
+        "optimised_won": true,
+        "baseline_travel": 112,
+        "optimised_travel": 105
+      }
+    ]
+  },
+  "requirement_traceability_verified": true
+}

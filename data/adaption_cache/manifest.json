@@ -1,13 +1,13 @@
 {
-  "adaptation_status": "estimated_not_executed",
+  "adaptation_status": "completed_cached",
   "autoscientist_status": "not_executed",
   "dataset_id": "8f63f42b-6daa-41aa-9251-dfddba72576d",
-  "upload_status": "pending",
+  "upload_status": "succeeded",
   "uploaded_at": "2026-12-23T13:50:52.033251+00:00",
-  "last_operation_id": null,
+  "last_operation_id": "dataset-f47cffc5-fc9b-4130-8cbd-210d6dec480c-1798037685625",
   "estimated_credits_consumed": 5.0,
   "estimated_minutes": 17.0,
-  "estimate_flag": true,
+  "estimate_flag": false,
   "credit_multiplier": null,
   "multimodal_pricing_applied": false,
   "source_prepared_csv": "E:\\ooty-hacks-2026-regression\\data\\adaption_prepared\\fireline_adaptive_data_prepared.csv",
@@ -15,8 +15,23 @@
   "training_type": "instruction_dataset",
   "column_mapping": {
     "prompt": "prompt",
-    "response": "response"
+    "completion": "response"
   },
   "contains_blind_labels": false,
-  "note": "Zero-credit estimate completed via adaption==0.21.0. Paid adaptation NOT started."
+  "note": "Genuine Adaptive Data run completed (run_id=dataset-f47cffc5-fc9b-4130-8cbd-210d6dec480c-1798037685625) and cached locally for offline use.",
+  "idempotency_key": "fireline-adapt-70f0e36db81d452991a4eb07b8e6bca1",
+  "output_dataset_id": "f47cffc5-fc9b-4130-8cbd-210d6dec480c",
+  "started_at": "2026-12-23T15:29:41.117191+00:00",
+  "exported_artifact": "E:\\ooty-hacks-2026-regression\\data\\adaption_cache\\adapted_fireline_500.csv",
+  "exported_rows": 500,
+  "exported_columns": [
+    "prompt",
+    "response",
+    "enhanced_prompt",
+    "enhanced_completion",
+    "confidence",
+    "fire_intensity",
+    "region"
+  ],
+  "finished_at": "2026-12-23T15:29:45.639391+00:00"
 }

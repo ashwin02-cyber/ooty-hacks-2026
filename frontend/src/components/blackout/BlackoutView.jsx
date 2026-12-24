@@ -1,6 +1,108 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getBlackoutDemo, getBlackoutStatus } from '../../api/blackout'
 import ProvenanceBanner from '../ProvenanceBanner'
+
+const GRID_LAYERS = [
+  { key: 'newly_affected_30m', label: '30m New Spread', color: [217, 142, 43] },
+  { key: 'newly_affected_60m', label: '60m New Spread', color: [196, 55, 45] },
+  { key: 'active_burning', label: 'Active Burning', color: [210, 48, 36] },
+  { key: 'cumulative_affected', label: 'Cumulative Affected', color: [92, 74, 68] },
+  { key: 'uncertainty', label: 'Uncertainty', color: [47, 107, 168] },
+]
+
+function BlackoutProbabilityCanvas({ grids }) {
+  const canvasRef = useRef(null)
+  const [layer, setLayer] = useState('newly_affected_30m')
+  const [selected, setSelected] = useState({ row: 28, col: 28 })
+
+  const activeDef = GRID_LAYERS.find((l) => l.key === layer) || GRID_LAYERS[0]
+  const matrix = grids?.[layer]
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas || !Array.isArray(matrix)) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    const size = grids.rows || 64
+    const cell = canvas.width / size
+    ctx.fillStyle = '#1b211f'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    const [cr, cg, cb] = activeDef.color
+    for (let r = 0; r < size; r++) {
+      const row = matrix[r]
+      if (!row) continue
+      for (let c = 0; c < size; c++) {
+        const v = Math.max(0, Math.min(1, Number(row[c] ?? 0)))
+        if (v > 0.01) {
+          ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${0.12 + v * 0.88})`
+          ctx.fillRect(c * cell, r * cell, cell, cell)
+        }
+      }
+    }
+    if (selected) {
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = 1.5
+      ctx.strokeRect(selected.col * cell, selected.row * cell, cell, cell)
+    }
+  }, [matrix, grids, activeDef, selected])
+
+  const handleClick = (e) => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const rect = canvas.getBoundingClientRect()
+    const size = grids?.rows || 64
+    const col = Math.max(0, Math.min(size - 1, Math.floor(((e.clientX - rect.left) / rect.width) * size)))
+    const row = Math.max(0, Math.min(size - 1, Math.floor(((e.clientY - rect.top) / rect.height) * size)))
+    setSelected({ row, col })
+  }
+
+  return (
+    <section className="sheet-section" style={{ marginTop: 14 }}>
+      <div className="sheet-section-head">
+        <h2>Full 64×64 probability grid (4,096 cells · schematic)</h2>
+        <span className="coord">{activeDef.label}</span>
+      </div>
+      <div className="fl-filter-row" role="group" aria-label="BLACKOUT probability layer">
+        {GRID_LAYERS.map((l) => (
+          <button
+            key={l.key}
+            type="button"
+            className={`fl-filter-chip ${layer === l.key ? 'active' : ''}`}
+            onClick={() => setLayer(l.key)}
+          >
+            {l.label}
+          </button>
+        ))}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start' }}>
+        <canvas
+          ref={canvasRef}
+          width={320}
+          height={320}
+          onClick={handleClick}
+          style={{ border: '1px solid #2f3834', cursor: 'crosshair', maxWidth: '100%' }}
+          aria-label={`BLACKOUT 64x64 ${activeDef.label} probability grid`}
+        />
+        <dl className="kv-grid" style={{ flex: '1 1 260px', margin: 0 }}>
+          <dt>Inspected cell</dt>
+          <dd className="coord">
+            R{String(selected.row).padStart(2, '0')}:C{String(selected.col).padStart(2, '0')}
+          </dd>
+          <dt>Active burning probability</dt>
+          <dd className="coord">{grids?.active_burning?.[selected.row]?.[selected.col]?.toFixed(4) ?? '—'}</dd>
+          <dt>Cumulative affected probability</dt>
+          <dd className="coord">{grids?.cumulative_affected?.[selected.row]?.[selected.col]?.toFixed(4) ?? '—'}</dd>
+          <dt>30-min new-spread probability</dt>
+          <dd className="coord">{grids?.newly_affected_30m?.[selected.row]?.[selected.col]?.toFixed(4) ?? '—'}</dd>
+          <dt>60-min new-spread probability</dt>
+          <dd className="coord">{grids?.newly_affected_60m?.[selected.row]?.[selected.col]?.toFixed(4) ?? '—'}</dd>
+          <dt>Cell uncertainty</dt>
+          <dd className="coord">{grids?.uncertainty?.[selected.row]?.[selected.col]?.toFixed(4) ?? '—'}</dd>
+        </dl>
+      </div>
+    </section>
+  )
+}
 
 export default function BlackoutView({ backendConnected = false }) {
   const [step, setStep] = useState(4)
@@ -175,6 +277,10 @@ export default function BlackoutView({ backendConnected = false }) {
               </div>
             </div>
           </section>
+        )}
+
+        {result?.probability_grids && (
+          <BlackoutProbabilityCanvas grids={result.probability_grids} />
         )}
 
         <section className="sheet-section" style={{ marginTop: 14 }}>

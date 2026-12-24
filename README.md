@@ -1,46 +1,81 @@
-# Ooty Hacks 2026 — CatalystCoders
+# FIRELINE + THE BLACKOUT — Ooty Hacks 2026 (Team HackHere)
 
-A collaborative software project developed by Team CatalystCoders for Ooty Hacks 2026.
+**FIRELINE** is an integrated wildfire intelligence, physics-based spread simulation, AI/ML risk assessment, and response coordination platform, paired with **THE BLACKOUT** bonus mission for resilient state reconstruction and forecasting under partial sensor observability.
 
-## Project Structure
+---
+
+## Architecture
 
 ```text
-ooty-hacks-2026/
-├── ai-service/       # AI/ML models and inference API
-├── backend/          # FastAPI backend and SQLite database
-├── frontend/         # React + Vite + Tailwind CSS
-├── docs-and-assets/  # Documentation, datasets references and assets
-├── .gitignore
-└── README.md
+React 19 + Vite + Leaflet + Recharts (:5173)
+                  │ HTTP (REST / JSON)
+                  ▼
+FastAPI Main Backend (:8000) + SQLite
+  ├── Authoritative FireEngine (64×64 grid, 100 m cells, 10-min interval)
+  ├── ResourceAllocator & Multi-Station Dispatch (human-approved)
+  ├── THE BLACKOUT (causal filtering, sensor health, 64×64 5-layer probabilities, 30m/60m forecasts)
+  ├── Adaption AI Offline Cache & Manifest Loader (data/adaption_cache/manifest.json)
+  └── FIRELINE v2.0.0 Intensity Inference (POST /api/models/predict-intensity)
+                  │ HTTP (optional, non-blocking)
+                  ▼
+Separate AI/ML Service (:8001, CUDA auto-detect + CPU fallback)
 ```
 
-## Team Responsibilities
+---
 
-| Module | Responsibility |
-|---|---|
-| ai-service | AI/ML Lead |
-| backend | Backend, Database & Integration Lead |
-| frontend | Frontend Lead |
-| docs-and-assets | Documentation, Data & QA Lead |
+## Quick Offline Startup (Windows PowerShell)
 
-## Technology Stack
+```powershell
+powershell -ExecutionPolicy Bypass -File E:\ooty-hacks-2026-regression\scripts\start_fireline_offline.ps1
+```
 
-- Python
-- FastAPI
-- SQLite
-- React
-- Vite
-- Tailwind CSS
-- AI/ML models (mission-dependent)
+Opens:
+- **Frontend Dashboard:** `http://127.0.0.1:5173`
+- **Main Backend API:** `http://127.0.0.1:8000` (`/health`, `/docs`)
+- **AI/ML Service:** `http://127.0.0.1:8001` (`/health`)
 
-## Development Guidelines
+---
 
-1. Work inside your assigned folder.
-2. Pull the latest changes before starting work.
-3. Use separate Git branches for major features.
-4. Test changes before pushing.
-5. Never commit API keys, passwords, virtual environments, model weights or private datasets.
+## Key Capabilities & Verified Results
 
-## Event
+- **Primary Mission (FIRELINE):** Deterministic `64×64` Rothermel-inspired cellular automaton (`100 m` resolution, `10-min` step), firefighter exposure assessment, regional impact, alerts, human-approved multi-station dispatch, and **10-seed resource optimisation** (`9/10` wins, mean burned area reduced `99.6 ha → 39.0 ha`, `-60.84%`).
+- **AI/ML v2.0.0 (`2024 → 2025` Strict Temporal Holdout, `frp_mw` Excluded):** `rf_warm_start_finetuned` (incremental ensemble training via `warm_start=True`, `220` trees) achieved **`Macro F1: 0.4288`**, **`Weighted F1: 0.4447`**, **`ROC-AUC: 0.6909`** on `7,797` untouched `2025` rows (`scripts/train_and_evaluate_fireline_ai.py`).
+- **Bonus Mission (THE BLACKOUT):** Strict causal gate (`available_step <= current_step`), duplicate/implausible sensor rejection, dynamic reliability & 4-step dropout detection, full **`64×64` (`4,096`-cell)** 5-layer probabilities (`active_burning`, `cumulative_affected`, `newly_affected_30m`, `newly_affected_60m`, `uncertainty`), and interactive 5-layer UI canvas.
+- **Adaption AI (`adaption==0.21.0`):** Genuine Adaptive Data enrichment run verified **`completed_cached`** (`500/500` rows, `output_dataset_id: f47cffc5-fc9b-4130-8cbd-210d6dec480c`, `2.66 MB` CSV cached offline). Distinctly separates historical completion from current API connection (`ADAPTION_API_KEY`) and unexecuted `AutoScientist`.
 
-**Ooty Hacks 2026 — Team CatalystCoders**
+---
+
+## Testing
+
+```powershell
+# Backend & BLACKOUT tests
+E:\OotyHacks2026\.venv\Scripts\python.exe -m pytest backend/tests/
+
+# AI-service fire tests
+E:\OotyHacks2026\.venv\Scripts\python.exe -m pytest tests/test_fire_simulation.py tests/test_fire_preprocessing.py tests/test_fire_exposure.py tests/test_fire_impact.py
+
+# Frontend tests, lint & production build
+Set-Location frontend
+npm.cmd test
+npm.cmd run lint
+npm.cmd run build
+```
+
+Latest verified totals: **Backend `117 passed, 63 subtests`** | **AI-service `78 passed`** | **Frontend `20/20` files (`90/90` tests)** | **Build `754` modules** | **ESLint `0` errors/warnings**.
+
+---
+
+## Documentation & Runbooks
+
+- [HACKATHON_DEMO_RUNBOOK.md](docs-and-assets/HACKATHON_DEMO_RUNBOOK.md) — 5-act demo script & offline recovery
+- [TECHNICAL_PRESENTATION_GUIDE.md](docs-and-assets/TECHNICAL_PRESENTATION_GUIDE.md) — Architecture & scientific methodology
+- [JUDGE_QA_PREPARATION.md](docs-and-assets/JUDGE_QA_PREPARATION.md) — 30 technical Q&A items
+- [AI_ML_COMPLETION_REPORT.md](docs-and-assets/AI_ML_COMPLETION_REPORT.md) — Dataset engineering & 5-model v2.0.0 comparison
+- [FINAL_SUBMISSION_CHECKLIST.md](FINAL_SUBMISSION_CHECKLIST.md) — Pre-submission audit checklist
+
+---
+
+## Known Limitations (Honest Scope)
+1. Official `CAL01`, `BLIND01`, `BLIND02` organiser packet files are not included locally; BLACKOUT defaults to clearly labelled `SYNTHETIC_DEMO_BLACKOUT` (`load_and_validate_packet_file()` is ready for drop-in ingestion).
+2. Live backend `/grid` returns `crs: null, origin: null`, so live grids render via `SchematicGridCanvas` rather than fabricating geographic coordinates.
+3. Optional Adaption AutoScientist was not executed to stay within the authorised `5.0`-credit cap.

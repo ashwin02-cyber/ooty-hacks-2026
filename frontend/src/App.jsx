@@ -806,75 +806,80 @@ function App() {
   return (
     <div className="fl-shell">
       <header className="fl-header">
-        <div className="fl-header-left">
-          <button
-            className="fl-menu-toggle"
-            onClick={() => setMenuOpen(!menuOpen)}
-            aria-label="Toggle navigation"
-          >
-            Menu
-          </button>
+        <div className="fl-topbar">
+          <div className="fl-header-left">
+            <button
+              className="fl-menu-toggle"
+              onClick={() => setMenuOpen(!menuOpen)}
+              aria-label="Toggle navigation"
+              aria-expanded={menuOpen}
+            >
+              Menu
+            </button>
 
-          <div className="fl-brand">
-            <span className="fl-brand-name">FIRELINE</span>
-            <span className="fl-brand-sub">Wildfire Intelligence &amp; Response Coordination</span>
+            <div className="fl-brand">
+              <span className="fl-brand-name">FIRELINE</span>
+              <span className="fl-brand-sub">Wildfire Intelligence &amp; Response Coordination</span>
+            </div>
           </div>
 
-          <nav className={`fl-nav ${menuOpen ? 'open' : ''}`}>
-            {TABS.map((tab) => (
-              <button
-                key={tab}
-                className={`fl-nav-tab ${activeTab === tab ? 'active' : ''}`}
-                onClick={() => {
-                  setActiveTab(tab)
-                  setMenuOpen(false)
-                }}
-              >
-                {tab}
-              </button>
-            ))}
-          </nav>
-        </div>
-
-        <div className="fl-header-right">
-          <span className="coord">
-            T+{String(activeTimestep).padStart(2, '0')} · {activeSimStatusLabel}
-          </span>
-          <span className="fl-status-sep">|</span>
-          <div className="fl-provenance" title={healthError || undefined}>
-            <span className={`fl-dot ${healthStatus === 'online' && networkOnline ? 'online' : ''}`} />
-            <span>{provenanceLabel}</span>
-            {healthStatus === 'online' && networkOnline && !isLiveMode && (
-              <button
-                type="button"
-                className="fl-retry-btn"
-                onClick={handleStartLiveSim}
-                disabled={liveLoading || simActionPending}
-              >
-                {liveLoading ? 'Connecting…' : 'Connect Live Sim'}
-              </button>
-            )}
-            {isLiveMode && (
-              <button
-                type="button"
-                className="fl-retry-btn"
-                onClick={handleSwitchToDemo}
-              >
-                Use Demo Mode
-              </button>
-            )}
-            {healthStatus === 'offline' && networkOnline && (
-              <button
-                type="button"
-                className="fl-retry-btn"
-                onClick={runHealthCheck}
-                aria-label="Retry backend connection"
-              >
-                Retry
-              </button>
-            )}
+          <div className="fl-header-right">
+            <span className="fl-sim-badge coord">
+              T+{String(activeTimestep).padStart(2, '0')} · {activeSimStatusLabel}
+            </span>
+            <span className="fl-status-sep" aria-hidden="true">|</span>
+            <div className="fl-provenance" title={healthError || undefined}>
+              <span className={`fl-dot ${healthStatus === 'online' && networkOnline ? 'online' : ''}`} />
+              <span>{provenanceLabel}</span>
+              {healthStatus === 'online' && networkOnline && !isLiveMode && (
+                <button
+                  type="button"
+                  className="fl-retry-btn"
+                  onClick={handleStartLiveSim}
+                  disabled={liveLoading || simActionPending}
+                >
+                  {liveLoading ? 'Connecting…' : 'Connect Live Sim'}
+                </button>
+              )}
+              {isLiveMode && (
+                <button
+                  type="button"
+                  className="fl-retry-btn"
+                  onClick={handleSwitchToDemo}
+                >
+                  Use Demo Mode
+                </button>
+              )}
+              {healthStatus === 'offline' && networkOnline && (
+                <button
+                  type="button"
+                  className="fl-retry-btn"
+                  onClick={runHealthCheck}
+                  aria-label="Retry backend connection"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
           </div>
         </div>
+
+        <nav className={`fl-nav ${menuOpen ? 'open' : ''}`} aria-label="Primary navigation">
+          {TABS.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              className={`fl-nav-tab ${activeTab === tab ? 'active' : ''}`}
+              aria-current={activeTab === tab ? 'page' : undefined}
+              onClick={() => {
+                setActiveTab(tab)
+                setMenuOpen(false)
+              }}
+            >
+              {tab}
+            </button>
+          ))}
+        </nav>
       </header>
 
       <main>

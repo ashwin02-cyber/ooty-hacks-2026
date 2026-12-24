@@ -651,6 +651,21 @@ def adaption_status():
 # ---------------------------------------------------------------------------
 
 _INTENSITY_EVAL_PATH = Path(__file__).resolve().parent.parent / "data" / "models" / "wildfire_intensity_eval.json"
+_DATASET_REPORT_PATH = Path(__file__).resolve().parent.parent / "data" / "models" / "dataset_engineering_report.json"
+_MODEL_V2_PATH = Path(__file__).resolve().parent.parent / "data" / "models" / "fireline_intensity_v2.joblib"
+_MODEL_V2_CACHE: dict | None = None
+
+
+def _load_model_v2() -> dict | None:
+    global _MODEL_V2_CACHE
+    if _MODEL_V2_CACHE is not None:
+        return _MODEL_V2_CACHE
+    if not _MODEL_V2_PATH.is_file():
+        return None
+    import joblib
+
+    _MODEL_V2_CACHE = joblib.load(_MODEL_V2_PATH)
+    return _MODEL_V2_CACHE
 
 
 @app.get("/api/models/intensity-evaluation")
@@ -664,6 +679,96 @@ def get_intensity_model_evaluation():
     if not isinstance(payload, dict):
         return {"ok": True, "available": False, "data": None}
     return {"ok": True, "available": True, "data": payload}
+
+
+@app.get("/api/models/dataset-report")
+def get_dataset_engineering_report():
+    if not _DATASET_REPORT_PATH.is_file():
+        return {"ok": True, "available": False, "data": None}
+    try:
+        payload = json.loads(_DATASET_REPORT_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"ok": True, "available": False, "data": None}
+    if not isinstance(payload, dict):
+        return {"ok": True, "available": False, "data": None}
+    return {"ok": True, "available": True, "data": payload}
+
+
+@app.post("/api/models/predict-intensity")
+def predict_wildfire_intensity(payload: dict = Body(...)):
+    import math
+    import time
+
+    import pandas as pd
+
+    bundle = _load_model_v2()
+    if bundle is None:
+        raise HTTPException(status_code=503, detail="FIRELINE v2 intensity model artifact unavailable")
+
+    required_num = ("temp_max_c", "wind_max_kmh", "precip_mm", "humidity_pct", "brightness_k", "month")
+    for field in required_num:
+        if field not in payload or payload[field] is None:
+            raise HTTPException(status_code=400, detail=f"Missing required numeric field: {field}")
+        try:
+            val = float(payload[field])
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail=f"Field '{field}' must be numeric")
+        if not math.isfinite(val):
+            raise HTTPException(status_code=400, detail=f"Field '{field}' must be finite")
+
+    temp = max(-30.0, min(60.0, float(payload["temp_max_c"])))
+    hum = max(1.0, min(100.0, float(payload["humidity_pct"])))
+    wind = max(0.0, min(150.0, float(payload["wind_max_kmh"])))
+    precip = max(0.0, float(payload["precip_mm"]))
+    month = max(1.0, min(12.0, float(payload["month"])))
+    es = 0.6108 * math.exp((17.27 * temp) / (temp + 237.3))
+    vpd = es * (1.0 - hum / 100.0)
+
+    row = {
+        "temp_max_c": temp,
+        "wind_max_kmh": wind,
+        "precip_mm": precip,
+        "humidity_pct": hum,
+        "brightness_k": float(payload["brightness_k"]),
+        "vpd_kpa": vpd,
+        "temp_humidity_ratio": temp / hum,
+        "wind_vpd_interaction": wind * vpd,
+        "dryness_index": vpd / (1.0 + precip),
+        "month_sin": math.sin(2.0 * math.pi * month / 12.0),
+        "month_cos": math.cos(2.0 * math.pi * month / 12.0),
+        "region": str(payload.get("region", "South_Asia")),
+        "fire_type": str(payload.get("fire_type", "vegetation")),
+        "season": str(payload.get("season", "Summer")),
+        "daynight": str(payload.get("daynight", "D")),
+        "confidence": str(payload.get("confidence", "nominal")),
+    }
+    cols = bundle["numeric_features"] + bundle["categorical_features"]
+    X = pd.DataFrame([row])[cols]
+
+    t0 = time.perf_counter()
+    pipe = bundle["pipeline"]
+    probs = pipe.predict_proba(X)[0]
+    infer_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+
+    classes = list(pipe.named_steps["clf"].classes_)
+    prob_map = {str(c): round(float(p), 4) for c, p in zip(classes, probs)}
+    pred_label = max(prob_map, key=prob_map.get)
+    weights = {"Low": 0.25, "Moderate": 0.5, "High": 0.75, "Extreme": 1.0}
+    risk_score = round(sum(prob_map.get(k, 0.0) * w for k, w in weights.items()), 4)
+
+    return {
+        "ok": True,
+        "data": {
+            "predicted_intensity": pred_label,
+            "probabilities": prob_map,
+            "risk_score": risk_score,
+            "model_version": bundle["model_version"],
+            "model_name": bundle["model_name"],
+            "inference_ms": infer_ms,
+            "frp_mw_excluded": True,
+            "provenance": "fireline_v2_trained_model",
+        },
+    }
 
 
 if __name__ == "__main__":

@@ -45,6 +45,20 @@ def get_adaption_status(manifest_path: Path | None = None) -> dict[str, Any]:
     else:
         connection_status = "ready_not_executed"
 
+    exported_artifact = (
+        cached_manifest.get("exported_artifact") if cached_manifest else None
+    )
+    artifact_exists = False
+    artifact_bytes: int | None = None
+    if isinstance(exported_artifact, str) and exported_artifact.strip():
+        artifact_path = Path(exported_artifact)
+        if artifact_path.is_file():
+            artifact_exists = True
+            try:
+                artifact_bytes = artifact_path.stat().st_size
+            except OSError:
+                artifact_bytes = None
+
     return {
         "provider": "Adaption AI",
         "docs_url": "https://docs.adaptionlabs.ai/",
@@ -83,6 +97,24 @@ def get_adaption_status(manifest_path: Path | None = None) -> dict[str, Any]:
         ),
         "last_operation_id": (
             cached_manifest.get("last_operation_id") if cached_manifest else None
+        ),
+        "output_dataset_id": (
+            cached_manifest.get("output_dataset_id") if cached_manifest else None
+        ),
+        "exported_artifact": exported_artifact,
+        "artifact_exists": artifact_exists,
+        "artifact_bytes": artifact_bytes,
+        "exported_rows": (
+            cached_manifest.get("exported_rows") if cached_manifest else None
+        ),
+        "exported_columns": (
+            cached_manifest.get("exported_columns") if cached_manifest else None
+        ),
+        "started_at": (
+            cached_manifest.get("started_at") if cached_manifest else None
+        ),
+        "finished_at": (
+            cached_manifest.get("finished_at") if cached_manifest else None
         ),
         "offline_fallback_available": offline_cache_available,
         "cache_manifest_path": str(cache_file),

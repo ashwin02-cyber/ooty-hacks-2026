@@ -11,8 +11,12 @@ verification and demonstration — never presented as BLIND01/BLIND02 results.
 
 from __future__ import annotations
 
+import csv
+import hashlib
+import json
 import math
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 GRID_SIZE = 64
@@ -293,6 +297,8 @@ def reconstruct_blackout_state(
     after_30m = propagate(burning_prob, 3)
     after_60m = propagate(burning_prob, 6)
 
+    new_30m_grid = [[0.0] * GRID_SIZE for _ in range(GRID_SIZE)]
+    new_60m_grid = [[0.0] * GRID_SIZE for _ in range(GRID_SIZE)]
     new_30m_cells = 0
     new_60m_cells = 0
     top_forecast_30m: list[dict[str, Any]] = []
@@ -300,14 +306,16 @@ def reconstruct_blackout_state(
 
     for r in range(GRID_SIZE):
         for c in range(GRID_SIZE):
-            p30 = max(0.0, after_30m[r][c] - affected_prob[r][c])
-            p60 = max(0.0, after_60m[r][c] - affected_prob[r][c])
+            p30 = _clamp01(max(0.0, after_30m[r][c] - affected_prob[r][c]))
+            p60 = _clamp01(max(0.0, after_60m[r][c] - affected_prob[r][c]))
+            new_30m_grid[r][c] = p30
+            new_60m_grid[r][c] = p60
             if p30 >= 0.15:
                 new_30m_cells += 1
-                top_forecast_30m.append({"row": r, "col": c, "prob_newly_affected_30m": _clamp01(p30)})
+                top_forecast_30m.append({"row": r, "col": c, "prob_newly_affected_30m": p30})
             if p60 >= 0.15:
                 new_60m_cells += 1
-                top_forecast_60m.append({"row": r, "col": c, "prob_newly_affected_60m": _clamp01(p60)})
+                top_forecast_60m.append({"row": r, "col": c, "prob_newly_affected_60m": p60})
 
     top_forecast_30m.sort(key=lambda x: x["prob_newly_affected_30m"], reverse=True)
     top_forecast_60m.sort(key=lambda x: x["prob_newly_affected_60m"], reverse=True)
@@ -362,6 +370,15 @@ def reconstruct_blackout_state(
                 "newly_affected_area_ha_est": round(new_60m_cells * CELL_AREA_HECTARES, 2),
                 "top_cells": top_forecast_60m[:12],
             },
+        },
+        "probability_grids": {
+            "rows": GRID_SIZE,
+            "cols": GRID_SIZE,
+            "active_burning": burning_prob,
+            "cumulative_affected": affected_prob,
+            "newly_affected_30m": new_30m_grid,
+            "newly_affected_60m": new_60m_grid,
+            "uncertainty": uncertainty,
         },
         "sensor_health": [
             {
@@ -444,6 +461,160 @@ def _build_containment_recommendations(
             ),
         })
     return recs
+
+
+def score_blackout_predictions(
+    prob_grid: list[list[float]],
+    ground_truth_positive: set[tuple[int, int]],
+    *,
+    threshold: float = 0.5,
+) -> dict[str, Any]:
+    """Compute Brier score, log loss, precision, and recall against supplied ground truth.
+
+    Used for CAL01 / synthetic calibration scoring only — never run on blind labels
+    before authorised checkpoint evaluation.
+    """
+    eps = 1e-6
+    n = GRID_SIZE * GRID_SIZE
+    brier_sum = 0.0
+    logloss_sum = 0.0
+    tp = fp = fn = 0
+    for r in range(GRID_SIZE):
+        for c in range(GRID_SIZE):
+            p_raw = float(prob_grid[r][c])
+            p = max(eps, min(1.0 - eps, p_raw))
+            y = 1.0 if (r, c) in ground_truth_positive else 0.0
+            brier_sum += (p_raw - y) ** 2
+            logloss_sum += -(y * math.log(p) + (1.0 - y) * math.log(1.0 - p))
+            pred = p_raw >= threshold
+            actual = y == 1.0
+            if pred and actual:
+                tp += 1
+            elif pred and not actual:
+                fp += 1
+            elif not pred and actual:
+                fn += 1
+    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    return {
+        "n_cells": n,
+        "positive_cells": len(ground_truth_positive),
+        "threshold": threshold,
+        "brier_score": round(brier_sum / n, 6),
+        "log_loss": round(logloss_sum / n, 6),
+        "precision": round(precision, 4),
+        "recall": round(recall, 4),
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+    }
+
+
+REQUIRED_PACKET_FIELDS = frozenset({
+    "packet_id",
+    "sensor_id",
+    "row",
+    "col",
+    "event_step",
+    "available_step",
+    "reported_state",
+    "confidence",
+})
+FORBIDDEN_BLIND_LABEL_FIELDS = frozenset({
+    "ground_truth",
+    "true_state",
+    "label",
+    "blind_label",
+    "future_state",
+})
+
+
+def load_and_validate_packet_file(
+    file_path: Path | str,
+    *,
+    dataset_label: str = "CAL01",
+    allow_label_columns: bool = False,
+) -> tuple[list[SensorPacket], dict[str, Any]]:
+    """Load and validate an organiser BLACKOUT packet stream (CSV or JSON).
+
+    Computes a SHA-256 provenance checksum, enforces required schema columns,
+    and rejects files containing ground-truth / blind-label columns unless
+    explicitly opted in for offline calibration scoring.
+    """
+    path = Path(file_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"BLACKOUT packet file not found: {path}")
+
+    raw_bytes = path.read_bytes()
+    sha256 = hashlib.sha256(raw_bytes).hexdigest()
+    suffix = path.suffix.lower()
+
+    if suffix == ".csv":
+        text = raw_bytes.decode("utf-8")
+        reader = csv.DictReader(text.splitlines())
+        fieldnames = set(reader.fieldnames or [])
+        rows = list(reader)
+    elif suffix == ".json":
+        parsed = json.loads(raw_bytes.decode("utf-8"))
+        if isinstance(parsed, dict) and isinstance(parsed.get("packets"), list):
+            rows = parsed["packets"]
+        elif isinstance(parsed, list):
+            rows = parsed
+        else:
+            raise ValueError("JSON packet file must contain a list or {'packets': [...]}.")
+        fieldnames = set().union(*(r.keys() for r in rows if isinstance(r, dict))) if rows else set()
+    else:
+        raise ValueError(f"Unsupported BLACKOUT packet format: {suffix} (expected .csv or .json)")
+
+    missing = sorted(REQUIRED_PACKET_FIELDS - fieldnames)
+    if missing:
+        raise ValueError(f"Missing required BLACKOUT packet columns: {missing}")
+
+    detected_labels = sorted(FORBIDDEN_BLIND_LABEL_FIELDS & fieldnames)
+    if detected_labels and not allow_label_columns:
+        raise ValueError(
+            f"Refusing to ingest packet file containing potential blind/ground-truth label columns: {detected_labels}"
+        )
+
+    packets: list[SensorPacket] = []
+    skipped_invalid = 0
+    for item in rows:
+        if not isinstance(item, dict):
+            skipped_invalid += 1
+            continue
+        try:
+            temp_val = item.get("temperature_c")
+            hum_val = item.get("humidity_pct")
+            packets.append(
+                SensorPacket(
+                    packet_id=str(item["packet_id"]),
+                    sensor_id=str(item["sensor_id"]),
+                    row=int(item["row"]),
+                    col=int(item["col"]),
+                    event_step=int(item["event_step"]),
+                    available_step=int(item["available_step"]),
+                    reported_state=str(item["reported_state"]),
+                    confidence=float(item["confidence"]),
+                    temperature_c=float(temp_val) if temp_val not in (None, "") else None,
+                    humidity_pct=float(hum_val) if hum_val not in (None, "") else None,
+                )
+            )
+        except (KeyError, TypeError, ValueError):
+            skipped_invalid += 1
+
+    provenance = {
+        "dataset_label": dataset_label,
+        "source_path": str(path),
+        "format": suffix.lstrip("."),
+        "sha256": sha256,
+        "bytes": len(raw_bytes),
+        "raw_rows": len(rows),
+        "loaded_packets": len(packets),
+        "skipped_invalid_rows": skipped_invalid,
+        "detected_label_columns": detected_labels,
+        "is_official_organiser_dataset": dataset_label.upper() in {"CAL01", "BLIND01", "BLIND02"},
+    }
+    return packets, provenance
 
 
 def build_synthetic_calibration_stream() -> list[SensorPacket]:

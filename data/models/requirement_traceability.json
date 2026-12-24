@@ -1,0 +1,102 @@
+{
+  "all_linked_files_exist": true,
+  "total_requirements": 12,
+  "matrix": [
+    {
+      "id": "REQ-01",
+      "requirement": "Authoritative 64x64 100m 10-min FireEngine",
+      "implementation": "backend/simulation/fire_engine.py",
+      "implementation_exists": true,
+      "verification": "backend/tests/test_fire_engine.py",
+      "verification_exists": true
+    },
+    {
+      "id": "REQ-02",
+      "requirement": "Resource allocator & multi-seed evaluation",
+      "implementation": "backend/agents/resource_allocator.py",
+      "implementation_exists": true,
+      "verification": "backend/tests/test_resource_allocator.py",
+      "verification_exists": true
+    },
+    {
+      "id": "REQ-03",
+      "requirement": "BLACKOUT causal filter & reconstruction",
+      "implementation": "backend/services/blackout.py",
+      "implementation_exists": true,
+      "verification": "backend/tests/test_blackout.py",
+      "verification_exists": true
+    },
+    {
+      "id": "REQ-04",
+      "requirement": "BLACKOUT organiser CSV/JSON loader + SHA-256",
+      "implementation": "backend/services/blackout.py",
+      "implementation_exists": true,
+      "verification": "backend/tests/test_blackout_loader.py",
+      "verification_exists": true
+    },
+    {
+      "id": "REQ-05",
+      "requirement": "Dataset engineering & synthetic generator",
+      "implementation": "scripts/dataset_engineering_and_synth.py",
+      "implementation_exists": true,
+      "verification": "backend/tests/test_model_eval_endpoint.py",
+      "verification_exists": true
+    },
+    {
+      "id": "REQ-06",
+      "requirement": "v2.0.0 5-model training & warm_start",
+      "implementation": "scripts/train_and_evaluate_fireline_ai.py",
+      "implementation_exists": true,
+      "verification": "backend/tests/test_model_eval_endpoint.py",
+      "verification_exists": true
+    },
+    {
+      "id": "REQ-07",
+      "requirement": "Adaption AI honest offline status & artifact check",
+      "implementation": "backend/services/adaption_client.py",
+      "implementation_exists": true,
+      "verification": "backend/tests/test_adaption_client.py",
+      "verification_exists": true
+    },
+    {
+      "id": "REQ-08",
+      "requirement": "Adaption AI <=5-credit hard-capped runner",
+      "implementation": "scripts/run_adaption_adaptive_data.py",
+      "implementation_exists": true,
+      "verification": "backend/tests/test_adaption_runner.py",
+      "verification_exists": true
+    },
+    {
+      "id": "REQ-09",
+      "requirement": "Frontend 7-tab command workstation & contrast",
+      "implementation": "frontend/src/App.jsx",
+      "implementation_exists": true,
+      "verification": "frontend/src/__tests__/App.navigation.test.jsx",
+      "verification_exists": true
+    },
+    {
+      "id": "REQ-10",
+      "requirement": "Scenario risk prediction, 1h/3h/6h forecast & CSV",
+      "implementation": "frontend/src/components/ScenarioRiskPanel.jsx",
+      "implementation_exists": true,
+      "verification": "frontend/src/__tests__/ScenarioRiskAndCsv.test.jsx",
+      "verification_exists": true
+    },
+    {
+      "id": "REQ-11",
+      "requirement": "Adaption AI independent status dashboard",
+      "implementation": "frontend/src/components/adaption/AdaptionStatusView.jsx",
+      "implementation_exists": true,
+      "verification": "frontend/src/__tests__/BlackoutAdaptionViews.test.jsx",
+      "verification_exists": true
+    },
+    {
+      "id": "REQ-12",
+      "requirement": "Offline launcher & port/health checks",
+      "implementation": "scripts/start_fireline_offline.ps1",
+      "implementation_exists": true,
+      "verification": "docs-and-assets/HACKATHON_DEMO_RUNBOOK.md",
+      "verification_exists": true
+    }
+  ]
+}

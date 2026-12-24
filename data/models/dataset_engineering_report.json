@@ -1,0 +1,174 @@
+{
+  "generated_at": "2026-12-23T17:23:00.454856+00:00",
+  "real_dataset": {
+    "source_path": "E:\\OotyHacks2026\\docs-and-assets\\sample_data\\fire_data\\wildfire_multi_region_dataset.csv",
+    "raw_rows": 15500,
+    "cleaned_rows": 15500,
+    "duplicates_removed": 0,
+    "nulls_before": {},
+    "nulls_after": {},
+    "iqr_outlier_counts": {
+      "temp_max_c": 47,
+      "wind_max_kmh": 747,
+      "precip_mm": 1136,
+      "humidity_pct": 45,
+      "brightness_k": 331
+    },
+    "class_distribution": {
+      "Extreme": 1361,
+      "High": 4785,
+      "Low": 2493,
+      "Moderate": 6861
+    },
+    "class_proportions": {
+      "Extreme": 0.0878,
+      "High": 0.3087,
+      "Low": 0.1608,
+      "Moderate": 0.4426
+    },
+    "imbalance_ratio_max_to_min": 5.041,
+    "years": [
+      2024,
+      2025
+    ],
+    "year_counts": {
+      "2024": 7703,
+      "2025": 7797
+    },
+    "correlations": {
+      "temp_max_c": {
+        "temp_max_c": 1.0,
+        "wind_max_kmh": -0.0127,
+        "precip_mm": -0.0985,
+        "humidity_pct": -0.2631,
+        "brightness_k": 0.0566,
+        "vpd_kpa": 0.7866,
+        "temp_humidity_ratio": 0.3318,
+        "dryness_index": 0.5108
+      },
+      "wind_max_kmh": {
+        "temp_max_c": -0.0127,
+        "wind_max_kmh": 1.0,
+        "precip_mm": -0.0047,
+        "humidity_pct": 0.0165,
+        "brightness_k": -0.0062,
+        "vpd_kpa": -0.0139,
+        "temp_humidity_ratio": -0.0132,
+        "dryness_index": -0.0076
+      },
+      "precip_mm": {
+        "temp_max_c": -0.0985,
+        "wind_max_kmh": -0.0047,
+        "precip_mm": 1.0,
+        "humidity_pct": 0.3285,
+        "brightness_k": -0.0232,
+        "vpd_kpa": -0.2534,
+        "temp_humidity_ratio": -0.193,
+        "dryness_index": -0.5555
+      },
+      "humidity_pct": {
+        "temp_max_c": -0.2631,
+        "wind_max_kmh": 0.0165,
+        "precip_mm": 0.3285,
+        "humidity_pct": 1.0,
+        "brightness_k": -0.0684,
+        "vpd_kpa": -0.7493,
+        "temp_humidity_ratio": -0.6942,
+        "dryness_index": -0.5983
+      },
+      "brightness_k": {
+        "temp_max_c": 0.0566,
+        "wind_max_kmh": -0.0062,
+        "precip_mm": -0.0232,
+        "humidity_pct": -0.0684,
+        "brightness_k": 1.0,
+        "vpd_kpa": 0.0767,
+        "temp_humidity_ratio": 0.0519,
+        "dryness_index": 0.0474
+      },
+      "vpd_kpa": {
+        "temp_max_c": 0.7866,
+        "wind_max_kmh": -0.0139,
+        "precip_mm": -0.2534,
+        "humidity_pct": -0.7493,
+        "brightness_k": 0.0767,
+        "vpd_kpa": 1.0,
+        "temp_humidity_ratio": 0.6716,
+        "dryness_index": 0.7244
+      },
+      "temp_humidity_ratio": {
+        "temp_max_c": 0.3318,
+        "wind_max_kmh": -0.0132,
+        "precip_mm": -0.193,
+        "humidity_pct": -0.6942,
+        "brightness_k": 0.0519,
+        "vpd_kpa": 0.6716,
+        "temp_humidity_ratio": 1.0,
+        "dryness_index": 0.5168
+      },
+      "dryness_index": {
+        "temp_max_c": 0.5108,
+        "wind_max_kmh": -0.0076,
+        "precip_mm": -0.5555,
+        "humidity_pct": -0.5983,
+        "brightness_k": 0.0474,
+        "vpd_kpa": 0.7244,
+        "temp_humidity_ratio": 0.5168,
+        "dryness_index": 1.0
+      }
+    },
+    "frp_mw_excluded_from_features": true
+  },
+  "adaption_enriched_dataset": {
+    "available": true,
+    "path": "E:\\ooty-hacks-2026-regression\\data\\adaption_cache\\adapted_fireline_500.csv",
+    "rows": 500,
+    "columns": [
+      "prompt",
+      "response",
+      "enhanced_prompt",
+      "enhanced_completion",
+      "confidence",
+      "fire_intensity",
+      "region"
+    ],
+    "null_counts": {
+      "prompt": 0,
+      "response": 0,
+      "enhanced_prompt": 500,
+      "enhanced_completion": 0,
+      "confidence": 0,
+      "fire_intensity": 0,
+      "region": 0
+    },
+    "duplicate_prompts": 0,
+    "enhanced_completion_non_empty": 500,
+    "enhanced_prompt_non_empty": 0,
+    "note": "Adaption AI output is text-enrichment data (instruction completions), NOT numeric tabular feature fine-tuning. Never conflated with model weight updates."
+  },
+  "synthetic_dataset": {
+    "rows": 2000,
+    "seed": 42,
+    "source_tag": "synthetic_generated",
+    "class_distribution": {
+      "Extreme": 500,
+      "High": 500,
+      "Low": 500,
+      "Moderate": 500
+    },
+    "strictly_isolated_from_2025_holdout": true,
+    "warning": "Synthetic records are NEVER presented as real-world wildfire observations."
+  },
+  "artifacts": {
+    "cleaned_real_csv": "E:\\ooty-hacks-2026-regression\\data\\synthetic\\wildfire_real_cleaned.csv",
+    "synthetic_csv": "E:\\ooty-hacks-2026-regression\\data\\synthetic\\wildfire_synthetic_2000.csv"
+  },
+  "engineered_features": [
+    "vpd_kpa",
+    "temp_humidity_ratio",
+    "wind_vpd_interaction",
+    "dryness_index",
+    "month_sin",
+    "month_cos"
+  ]
+}
