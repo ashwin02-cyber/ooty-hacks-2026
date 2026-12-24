@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 from fastapi.testclient import TestClient
 
 from backend.main import app
@@ -56,3 +58,50 @@ def test_official_endpoint_rejects_invalid_scenario_or_checkpoint():
     assert bad_sc.status_code == 400
     bad_step = client.get("/api/blackout/official/run?scenario=CAL01&step=19")
     assert bad_step.status_code == 400
+
+
+def test_official_invalid_scenario_returns_400_when_archive_missing():
+    with (
+        patch("backend.main.official_zip_available", return_value=False),
+        patch("backend.main.evaluate_official_checkpoint") as mock_eval,
+    ):
+        resp = client.get("/api/blackout/official/run?scenario=NOPE&step=18")
+    assert resp.status_code == 400
+    assert "NOPE" in resp.json()["detail"]
+    mock_eval.assert_not_called()
+
+
+def test_official_valid_scenario_returns_404_when_archive_missing():
+    with (
+        patch("backend.main.official_zip_available", return_value=False),
+        patch("backend.main.evaluate_official_checkpoint") as mock_eval,
+    ):
+        resp = client.get("/api/blackout/official/run?scenario=%20cal01%20&step=18")
+    assert resp.status_code == 404
+    assert "not found locally" in resp.json()["detail"].lower()
+    mock_eval.assert_not_called()
+
+
+def test_official_invalid_scenario_returns_400_when_archive_available():
+    with (
+        patch("backend.main.official_zip_available", return_value=True),
+        patch("backend.main.evaluate_official_checkpoint") as mock_eval,
+    ):
+        resp = client.get("/api/blackout/official/run?scenario=nope&step=18")
+    assert resp.status_code == 400
+    assert "NOPE" in resp.json()["detail"]
+    mock_eval.assert_not_called()
+
+
+def test_official_valid_scenario_invalid_checkpoint_returns_400_when_archive_available():
+    with (
+        patch("backend.main.official_zip_available", return_value=True),
+        patch(
+            "backend.main.evaluate_official_checkpoint",
+            side_effect=ValueError("Invalid cutoff_step=19 for CAL01. Valid: [18, 30, 42, 54, 66]"),
+        ) as mock_eval,
+    ):
+        resp = client.get("/api/blackout/official/run?scenario=%20cal01%20&step=19")
+    assert resp.status_code == 400
+    assert "Invalid cutoff_step=19" in resp.json()["detail"]
+    mock_eval.assert_called_once_with("CAL01", 19)

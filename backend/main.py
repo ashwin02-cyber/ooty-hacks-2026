@@ -591,15 +591,27 @@ def blackout_status():
     }
 
 
+SUPPORTED_OFFICIAL_BLACKOUT_SCENARIOS = frozenset({"CAL01", "BLIND01", "BLIND02"})
+
+
 @app.get("/api/blackout/official/run")
 def blackout_official_run(
     scenario: str = Query(default="CAL01"),
     step: int = Query(default=18, ge=0, le=72),
 ):
+    normalized_scenario = scenario.strip().upper()
+    if normalized_scenario not in SUPPORTED_OFFICIAL_BLACKOUT_SCENARIOS:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Unknown scenario_id: {normalized_scenario}. "
+                f"Supported scenarios: {', '.join(sorted(SUPPORTED_OFFICIAL_BLACKOUT_SCENARIOS))}"
+            ),
+        )
     if not official_zip_available():
         raise HTTPException(status_code=404, detail="Official BLACKOUT dataset archive not found locally")
     try:
-        result = evaluate_official_checkpoint(scenario, step)
+        result = evaluate_official_checkpoint(normalized_scenario, step)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return {"ok": True, "data": result}

@@ -1,0 +1,13 @@
+﻿# Backend runtime — original environment baseline
+fastapi==0.168.3
+uvicorn==0.57.0
+pydantic==2.14.4
+numpy==2.5.5
+pandas==3.1.2
+requests==2.34.2
+
+# FIRELINE v2 model loading and inference
+joblib==1.6.0
+scikit-learn==1.10.0
+scipy==1.18.1
+threadpoolctl==3.8.0

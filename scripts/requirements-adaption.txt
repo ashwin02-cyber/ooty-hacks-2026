@@ -1,0 +1,2 @@
+﻿# Optional Adaption SDK for the external data-generation runners
+adaption==0.21.0
